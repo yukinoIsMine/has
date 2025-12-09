@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useInventory } from '@/hooks/useInventory';
 import { Product, ProductCategory } from '@/types';
+import { formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import {
@@ -133,7 +134,7 @@ export default function InventoryPage() {
               <CardTitle className="text-sm font-medium text-gray-600">Total Value</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-green-600">${stats.totalValue.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalValue)}</div>
             </CardContent>
           </Card>
         </div>
@@ -208,7 +209,7 @@ export default function InventoryPage() {
                 <CardContent className="space-y-3">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-gray-600">Price:</span>
-                    <span className="font-bold text-lg">${product.price.toFixed(2)}</span>
+                    <span className="font-bold text-lg">{formatCurrency(product.price)}</span>
                   </div>
                   
                   <div className="flex items-center justify-between text-sm">

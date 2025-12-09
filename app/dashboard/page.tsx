@@ -17,6 +17,7 @@ import { useRooms } from '@/hooks/useRooms';
 import { useBookings } from '@/hooks/useBookings';
 import { useOrders } from '@/hooks/useOrders';
 import { useExpenses } from '@/hooks/useExpenses';
+import { formatCurrency } from '@/lib/utils';
 import Link from 'next/link';
 
 export default function DashboardPage() {
@@ -99,9 +100,9 @@ export default function DashboardPage() {
               <DollarSign className="h-4 w-4 text-gray-600" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-green-600">${stats.totalRevenue.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Rooms: ${stats.roomRevenue.toFixed(0)} | F&B: ${stats.fbRevenue.toFixed(0)}
+                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)}
               </p>
             </CardContent>
           </Card>
@@ -113,10 +114,10 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               <div className={`text-2xl font-bold ${stats.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                ${stats.netProfit.toFixed(2)}
+                {formatCurrency(stats.netProfit)}
               </div>
               <p className="text-xs text-gray-500 mt-1">
-                After expenses: ${stats.totalExpenses.toFixed(0)}
+                After expenses: {formatCurrency(stats.totalExpenses)}
               </p>
             </CardContent>
           </Card>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useExpenses } from '@/hooks/useExpenses';
 import { Expense, ExpenseCategory } from '@/types';
+import { formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
 import { ExpenseFormDialog } from '@/components/expenses/ExpenseFormDialog';
 import {
@@ -116,7 +117,7 @@ export default function ExpensesPage() {
               <CardTitle className="text-sm font-medium text-gray-600">Total Expenses</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-red-600">${stats.total.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-red-600">{formatCurrency(stats.total)}</div>
               <p className="text-xs text-gray-500 mt-1">{stats.count} transactions</p>
             </CardContent>
           </Card>
@@ -125,7 +126,7 @@ export default function ExpensesPage() {
               <CardTitle className="text-sm font-medium text-gray-600">This Month</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-orange-600">${stats.thisMonth.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-orange-600">{formatCurrency(stats.thisMonth)}</div>
               <p className="text-xs text-gray-500 mt-1">{stats.thisMonthCount} transactions</p>
             </CardContent>
           </Card>
@@ -134,7 +135,7 @@ export default function ExpensesPage() {
               <CardTitle className="text-sm font-medium text-gray-600">Avg per Day</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">${(stats.thisMonth / new Date().getDate()).toFixed(2)}</div>
+              <div className="text-2xl font-bold">{formatCurrency(stats.thisMonth / new Date().getDate())}</div>
             </CardContent>
           </Card>
           <Card>
@@ -146,7 +147,7 @@ export default function ExpensesPage() {
                 {Object.entries(byCategory).sort((a, b) => b[1] - a[1])[0]?.[0] || 'N/A'}
               </div>
               <p className="text-xs text-gray-500 mt-1">
-                ${Object.entries(byCategory).sort((a, b) => b[1] - a[1])[0]?.[1].toFixed(2) || '0.00'}
+                {formatCurrency(Object.entries(byCategory).sort((a, b) => b[1] - a[1])[0]?.[1] || 0)}
               </p>
             </CardContent>
           </Card>
@@ -222,7 +223,7 @@ export default function ExpensesPage() {
                           <DollarSign className="h-3 w-3" />
                           Amount
                         </p>
-                        <p className="text-xl font-bold text-red-600">${expense.amount.toFixed(2)}</p>
+                        <p className="text-xl font-bold text-red-600">{formatCurrency(expense.amount)}</p>
                       </div>
                     </div>
 

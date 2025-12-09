@@ -18,6 +18,7 @@ import {
 import { useInventory } from '@/hooks/useInventory';
 import { useCartStore } from '@/stores/cartStore';
 import { Product, ProductCategory } from '@/types';
+import { formatCurrency } from '@/lib/utils';
 import { CheckoutDialog } from '@/components/pos/CheckoutDialog';
 import { Separator } from '@/components/ui/separator';
 
@@ -133,7 +134,7 @@ export default function POSPage() {
                         </span>
                       </div>
                       <h3 className="font-semibold text-sm line-clamp-2 mb-1">{product.name}</h3>
-                      <p className="text-lg font-bold text-green-600">${product.price.toFixed(2)}</p>
+                      <p className="text-lg font-bold text-green-600">{formatCurrency(product.price)}</p>
                       <p className="text-xs text-gray-500">Stock: {product.stock}</p>
                     </CardContent>
                   </Card>
@@ -212,8 +213,8 @@ export default function POSPage() {
                             </Button>
                           </div>
                           <div className="text-right">
-                            <p className="text-xs text-gray-500">${item.price.toFixed(2)} each</p>
-                            <p className="font-bold">${item.subtotal.toFixed(2)}</p>
+                            <p className="text-xs text-gray-500">{formatCurrency(item.price)} each</p>
+                            <p className="font-bold">{formatCurrency(item.subtotal)}</p>
                           </div>
                         </div>
                       </div>
@@ -225,7 +226,7 @@ export default function POSPage() {
                 <div className="space-y-3 border-t pt-4">
                   <div className="flex justify-between items-center">
                     <span className="text-lg font-semibold">Total:</span>
-                    <span className="text-2xl font-bold text-green-600">${total.toFixed(2)}</span>
+                    <span className="text-2xl font-bold text-green-600">{formatCurrency(total)}</span>
                   </div>
                   
                   <div className="grid grid-cols-3 gap-2">

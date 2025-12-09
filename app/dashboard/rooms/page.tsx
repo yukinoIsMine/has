@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useRooms } from '@/hooks/useRooms';
 import { Room, RoomStatus } from '@/types';
+import { formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import {
@@ -230,7 +231,7 @@ export default function RoomsPage() {
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-gray-600">Price:</span>
-                    <span className="font-bold text-lg">${room.price}</span>
+                    <span className="font-bold text-lg">{formatCurrency(room.price)}</span>
                   </div>
                   
                   {/* Description Preview */}
@@ -339,7 +340,7 @@ export default function RoomsPage() {
                 </div>
                 <div className="space-y-2">
                   <p className="text-sm text-gray-600">Price per Night</p>
-                  <p className="text-lg font-bold text-green-600">${selectedRoom.price}</p>
+                  <p className="text-lg font-bold text-green-600">{formatCurrency(selectedRoom.price)}</p>
                 </div>
                 <div className="space-y-2">
                   <p className="text-sm text-gray-600">Max Occupancy</p>

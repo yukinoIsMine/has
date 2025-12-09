@@ -17,6 +17,7 @@ import {
 import { useBookings } from '@/hooks/useBookings';
 import { useOrders } from '@/hooks/useOrders';
 import { useExpenses } from '@/hooks/useExpenses';
+import { formatCurrency } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 import {
@@ -90,9 +91,9 @@ export default function ReportsPage() {
         [`Period: ${startDate || 'Month Start'} to ${endDate || 'Today'}`],
         [],
         ['REVENUE'],
-        ['Room Revenue', roomRevenue.toFixed(2)],
-        ['F&B Revenue', fbRevenue.toFixed(2)],
-        ['Total Revenue', totalRevenue.toFixed(2)],
+        ['Room Revenue', Math.round(roomRevenue).toLocaleString('en-US')],
+        ['F&B Revenue', Math.round(fbRevenue).toLocaleString('en-US')],
+        ['Total Revenue', Math.round(totalRevenue).toLocaleString('en-US')],
         [],
         ['EXPENSES'],
       ];
@@ -104,13 +105,13 @@ export default function ReportsPage() {
       });
 
       Object.entries(expensesByCategory).forEach(([category, amount]) => {
-        incomeStatement.push([category.charAt(0).toUpperCase() + category.slice(1), amount.toFixed(2)]);
+        incomeStatement.push([category.charAt(0).toUpperCase() + category.slice(1), Math.round(amount).toLocaleString('en-US')]);
       });
 
       incomeStatement.push(
-        ['Total Expenses', totalExpenses.toFixed(2)],
+        ['Total Expenses', Math.round(totalExpenses).toLocaleString('en-US')],
         [],
-        ['NET PROFIT', netProfit.toFixed(2)],
+        ['NET PROFIT', Math.round(netProfit).toLocaleString('en-US')],
         ['Profit Margin (%)', profitMargin.toFixed(2)]
       );
 
@@ -129,7 +130,7 @@ export default function ReportsPage() {
           b.checkIn.toLocaleDateString(),
           b.checkOut.toLocaleDateString(),
           nights.toString(),
-          (b.totalAmount || 0).toFixed(2),
+          Math.round(b.totalAmount || 0).toLocaleString('en-US'),
           b.status
         ]);
       });
@@ -145,7 +146,7 @@ export default function ReportsPage() {
         ordersReport.push([
           o.createdAt.toLocaleDateString(),
           o.items.map(i => `${i.quantity}x ${i.name}`).join(', '),
-          (o.total || (o as any).totalAmount || 0).toFixed(2),
+          Math.round(o.total || (o as any).totalAmount || 0).toLocaleString('en-US'),
           o.paymentMethod,
           o.bookingId || 'Walk-in',
           o.status
@@ -164,7 +165,7 @@ export default function ReportsPage() {
           e.date.toLocaleDateString(),
           e.description,
           e.category,
-          (e.amount || 0).toFixed(2)
+          Math.round(e.amount || 0).toLocaleString('en-US')
         ]);
       });
 
@@ -279,9 +280,9 @@ export default function ReportsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-green-600">${totalRevenue.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-green-600">{formatCurrency(totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Room: ${roomRevenue.toFixed(2)} | F&B: ${fbRevenue.toFixed(2)}
+                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)}
               </p>
             </CardContent>
           </Card>
@@ -294,7 +295,7 @@ export default function ReportsPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-red-600">${totalExpenses.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-red-600">{formatCurrency(totalExpenses)}</div>
               <p className="text-xs text-gray-500 mt-1">{filteredData.expenses.length} transactions</p>
             </CardContent>
           </Card>
@@ -308,7 +309,7 @@ export default function ReportsPage() {
             </CardHeader>
             <CardContent>
               <div className={`text-2xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                ${netProfit.toFixed(2)}
+                {formatCurrency(netProfit)}
               </div>
               <p className="text-xs text-gray-500 mt-1">
                 {netProfit >= 0 ? 'Profit' : 'Loss'}
@@ -347,7 +348,7 @@ export default function ReportsPage() {
                     cx="50%"
                     cy="50%"
                     labelLine={false}
-                    label={({ name, value }) => `${name}: $${value.toFixed(0)}`}
+                    label={({ name, value }) => `${name}: ${Math.round(value).toLocaleString('en-US')} MMK`}
                     outerRadius={80}
                     fill="#8884d8"
                     dataKey="value"
@@ -394,15 +395,15 @@ export default function ReportsPage() {
                 <div className="space-y-2 pl-4">
                   <div className="flex justify-between">
                     <span>Room Revenue</span>
-                    <span className="font-medium">${roomRevenue.toFixed(2)}</span>
+                    <span className="font-medium">{formatCurrency(roomRevenue)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>F&B Revenue</span>
-                    <span className="font-medium">${fbRevenue.toFixed(2)}</span>
+                    <span className="font-medium">{formatCurrency(fbRevenue)}</span>
                   </div>
                   <div className="flex justify-between border-t pt-2 font-bold">
                     <span>Total Revenue</span>
-                    <span className="text-green-600">${totalRevenue.toFixed(2)}</span>
+                    <span className="text-green-600">{formatCurrency(totalRevenue)}</span>
                   </div>
                 </div>
               </div>
@@ -419,12 +420,12 @@ export default function ReportsPage() {
                   ).map(([category, amount]) => (
                     <div key={category} className="flex justify-between">
                       <span className="capitalize">{category}</span>
-                      <span className="font-medium">${amount.toFixed(2)}</span>
+                      <span className="font-medium">{formatCurrency(amount)}</span>
                     </div>
                   ))}
                   <div className="flex justify-between border-t pt-2 font-bold">
                     <span>Total Expenses</span>
-                    <span className="text-red-600">${totalExpenses.toFixed(2)}</span>
+                    <span className="text-red-600">{formatCurrency(totalExpenses)}</span>
                   </div>
                 </div>
               </div>
@@ -434,7 +435,7 @@ export default function ReportsPage() {
                 <div className="flex justify-between items-center">
                   <span className="text-xl font-bold">NET PROFIT</span>
                   <span className={`text-2xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    ${netProfit.toFixed(2)}
+                    {formatCurrency(netProfit)}
                   </span>
                 </div>
                 <div className="flex justify-between items-center mt-2 text-sm">

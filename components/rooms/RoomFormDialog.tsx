@@ -32,6 +32,7 @@ const roomSchema = z.object({
   type: z.enum(['single', 'double', 'suite', 'deluxe', 'executive']),
   status: z.enum(['available', 'occupied', 'clean', 'dirty', 'inspect', 'maintenance']),
   price: z.number().min(0, 'Price must be positive'),
+  hourlyRate: z.number().min(0, 'Hourly rate must be positive'),
   floor: z.number().min(1, 'Floor must be at least 1'),
   maxOccupancy: z.number().min(1, 'Max occupancy must be at least 1'),
   description: z.string().optional(),
@@ -62,6 +63,7 @@ export function RoomFormDialog({ open, onOpenChange, room }: RoomFormDialogProps
       type: 'single',
       status: 'available',
       price: 0,
+      hourlyRate: 0,
       floor: 1,
       maxOccupancy: 2,
       description: '',
@@ -77,6 +79,7 @@ export function RoomFormDialog({ open, onOpenChange, room }: RoomFormDialogProps
       setValue('type', room.type);
       setValue('status', room.status);
       setValue('price', room.price);
+      setValue('hourlyRate', room.hourlyRate || 0);
       setValue('floor', room.floor);
       setValue('maxOccupancy', room.maxOccupancy);
       setValue('description', room.description || '');
@@ -185,6 +188,23 @@ export function RoomFormDialog({ open, onOpenChange, room }: RoomFormDialogProps
             </div>
 
             <div className="space-y-2">
+              <Label htmlFor="hourlyRate">Hourly Rate *</Label>
+              <Input
+                id="hourlyRate"
+                type="number"
+                step="0.01"
+                placeholder="20"
+                {...register('hourlyRate', { valueAsNumber: true })}
+                disabled={loading}
+              />
+              {errors.hourlyRate && (
+                <p className="text-sm text-red-500">{errors.hourlyRate.message}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
               <Label htmlFor="floor">Floor *</Label>
               <Input
                 id="floor"
@@ -197,20 +217,20 @@ export function RoomFormDialog({ open, onOpenChange, room }: RoomFormDialogProps
                 <p className="text-sm text-red-500">{errors.floor.message}</p>
               )}
             </div>
-          </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="maxOccupancy">Max Occupancy *</Label>
-            <Input
-              id="maxOccupancy"
-              type="number"
-              placeholder="2"
-              {...register('maxOccupancy', { valueAsNumber: true })}
-              disabled={loading}
-            />
-            {errors.maxOccupancy && (
-              <p className="text-sm text-red-500">{errors.maxOccupancy.message}</p>
-            )}
+            <div className="space-y-2">
+              <Label htmlFor="maxOccupancy">Max Occupancy *</Label>
+              <Input
+                id="maxOccupancy"
+                type="number"
+                placeholder="2"
+                {...register('maxOccupancy', { valueAsNumber: true })}
+                disabled={loading}
+              />
+              {errors.maxOccupancy && (
+                <p className="text-sm text-red-500">{errors.maxOccupancy.message}</p>
+              )}
+            </div>
           </div>
 
           <div className="space-y-2">

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useOrders } from '@/hooks/useOrders';
 import { Order, OrderStatus, PaymentMethod } from '@/types';
+import { formatCurrency } from '@/lib/utils';
 import { OrderDetailsDialog } from '@/components/orders/OrderDetailsDialog';
 
 const statusColors: Record<OrderStatus, string> = {
@@ -103,7 +104,7 @@ export default function OrdersPage() {
               <CardTitle className="text-sm font-medium text-gray-600">Total Revenue</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-blue-600">${stats.revenue.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-blue-600">{formatCurrency(stats.revenue)}</div>
             </CardContent>
           </Card>
         </div>
@@ -169,7 +170,7 @@ export default function OrdersPage() {
                       <div>
                         <p className="text-xs text-gray-500 mb-1">Amount</p>
                         <p className="text-lg font-bold text-green-600">
-                          ${(order.total || (order as any).totalAmount || 0).toFixed(2)}
+                          {formatCurrency(order.total || (order as any).totalAmount || 0)}
                         </p>
                         <Badge 
                           variant="outline" 

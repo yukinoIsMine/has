@@ -28,6 +28,7 @@ import { useBookings } from '@/hooks/useBookings';
 import { useRooms } from '@/hooks/useRooms';
 import { useHotelStore } from '@/stores/hotelStore';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
 import { PaymentMethod } from '@/types';
 
@@ -158,13 +159,13 @@ export function CheckoutDialog({ open, onOpenChange }: CheckoutDialogProps) {
             {items.map((item) => (
               <div key={item.productId} className="flex justify-between text-sm">
                 <span>{item.quantity}x {item.name}</span>
-                <span>${item.subtotal.toFixed(2)}</span>
+                <span>{formatCurrency(item.subtotal)}</span>
               </div>
             ))}
             <Separator />
             <div className="flex justify-between font-bold text-lg">
               <span>Total:</span>
-              <span className="text-green-600">${total.toFixed(2)}</span>
+              <span className="text-green-600">{formatCurrency(total)}</span>
             </div>
           </div>
 
@@ -217,17 +218,17 @@ export function CheckoutDialog({ open, onOpenChange }: CheckoutDialogProps) {
                 <div className="space-y-1">
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Total:</span>
-                    <span className="font-medium">${total.toFixed(2)}</span>
+                    <span className="font-medium">{formatCurrency(total)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm text-gray-600">Cash Received:</span>
-                    <span className="font-medium">${cashAmount.toFixed(2)}</span>
+                    <span className="font-medium">{formatCurrency(cashAmount)}</span>
                   </div>
                   <Separator />
                   <div className="flex justify-between text-lg">
                     <span className="font-semibold">Change:</span>
                     <span className={`font-bold ${change >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      ${Math.abs(change).toFixed(2)}
+                      {formatCurrency(Math.abs(change))}
                     </span>
                   </div>
                 </div>

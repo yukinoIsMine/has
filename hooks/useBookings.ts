@@ -63,8 +63,14 @@ export const useBookings = () => {
       // Don't include hotelId in the document data since it's in the path
       const { hotelId: _hotelId, ...dataWithoutHotelId } = bookingData;
       
+      // Filter out undefined values from guestDetails (Firestore doesn't accept undefined)
+      const cleanGuestDetails = Object.fromEntries(
+        Object.entries(dataWithoutHotelId.guestDetails).filter(([_, value]) => value !== undefined)
+      );
+      
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'bookings'), {
         ...dataWithoutHotelId,
+        guestDetails: cleanGuestDetails,
         checkIn: Timestamp.fromDate(bookingData.checkIn),
         checkOut: Timestamp.fromDate(bookingData.checkOut),
         createdAt: serverTimestamp(),
@@ -93,6 +99,13 @@ export const useBookings = () => {
         ...dataWithoutHotelId,
         updatedAt: serverTimestamp(),
       };
+
+      // Filter out undefined values from guestDetails if present (Firestore doesn't accept undefined)
+      if (bookingData.guestDetails) {
+        updateData.guestDetails = Object.fromEntries(
+          Object.entries(bookingData.guestDetails).filter(([_, value]) => value !== undefined)
+        );
+      }
 
       // Convert dates to Timestamps if present
       if (bookingData.checkIn) {

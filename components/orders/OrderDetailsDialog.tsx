@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Order, OrderStatus, PaymentMethod } from '@/types';
 import { useOrders } from '@/hooks/useOrders';
+import { formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
 
 interface OrderDetailsDialogProps {
@@ -139,8 +140,8 @@ export function OrderDetailsDialog({ open, onOpenChange, order }: OrderDetailsDi
                         <p className="font-medium">{item.name}</p>
                       </td>
                       <td className="p-3 text-center">{item.quantity}</td>
-                      <td className="p-3 text-right">${item.price.toFixed(2)}</td>
-                      <td className="p-3 text-right font-medium">${item.subtotal.toFixed(2)}</td>
+                      <td className="p-3 text-right">{formatCurrency(item.price)}</td>
+                      <td className="p-3 text-right font-medium">{formatCurrency(item.subtotal)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -153,24 +154,24 @@ export function OrderDetailsDialog({ open, onOpenChange, order }: OrderDetailsDi
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Subtotal</span>
-                <span className="font-medium">${(order.subtotal || (order as any).totalAmount || order.total || 0).toFixed(2)}</span>
+                <span className="font-medium">{formatCurrency(order.subtotal || (order as any).totalAmount || order.total || 0)}</span>
               </div>
               {order.tax > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Tax</span>
-                  <span className="font-medium">${order.tax.toFixed(2)}</span>
+                  <span className="font-medium">{formatCurrency(order.tax)}</span>
                 </div>
               )}
               {order.serviceCharge > 0 && (
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Service Charge</span>
-                  <span className="font-medium">${order.serviceCharge.toFixed(2)}</span>
+                  <span className="font-medium">{formatCurrency(order.serviceCharge)}</span>
                 </div>
               )}
               <Separator />
               <div className="flex justify-between items-center text-xl">
                 <span className="font-bold">Total</span>
-                <span className="font-bold text-green-600">${(order.total || (order as any).totalAmount || 0).toFixed(2)}</span>
+                <span className="font-bold text-green-600">{formatCurrency(order.total || (order as any).totalAmount || 0)}</span>
               </div>
               <div className="flex justify-between items-center text-sm pt-2">
                 <span className="text-gray-600">Payment Status</span>

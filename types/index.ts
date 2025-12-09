@@ -40,6 +40,7 @@ export interface Room {
   type: RoomType;
   status: RoomStatus;
   price: number;
+  hourlyRate: number;
   floor: number;
   maxOccupancy: number;
   description?: string;
@@ -50,20 +51,22 @@ export interface Room {
 
 // Booking Types
 export type BookingStatus = 'pending' | 'checked_in' | 'checked_out' | 'cancelled';
+export type BookingType = 'nightly' | 'hourly';
 
 export interface GuestDetails {
   name: string;
-  email: string;
-  phone: string;
+  email?: string;
+  phone?: string;
   idNumber: string;
-  address: string;
-  nationality: string;
+  address?: string;
+  nationality?: string;
 }
 
 export interface Booking {
   id: string;
   hotelId: string;
   roomId: string;
+  bookingType: BookingType;
   guestDetails: GuestDetails;
   checkIn: Date;
   checkOut: Date;

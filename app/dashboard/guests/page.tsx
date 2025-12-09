@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useBookings } from '@/hooks/useBookings';
 import { useOrders } from '@/hooks/useOrders';
+import { formatCurrency } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
 
@@ -53,7 +54,7 @@ export default function GuestsPage() {
     const guestMap = new Map();
     
     filteredBookings.forEach(booking => {
-      const email = booking.guestDetails.email;
+      const idNumber = booking.guestDetails.idNumber;
       
       // Calculate F&B charges for this booking
       const fbCharges = orders
@@ -63,8 +64,8 @@ export default function GuestsPage() {
         )
         .reduce((sum, order) => sum + order.total, 0);
       
-      if (!guestMap.has(email)) {
-        guestMap.set(email, {
+      if (!guestMap.has(idNumber)) {
+        guestMap.set(idNumber, {
           ...booking.guestDetails,
           totalBookings: 1,
           totalSpent: booking.totalAmount + fbCharges, // Room charges + F&B charges
@@ -72,7 +73,7 @@ export default function GuestsPage() {
           status: booking.status,
         });
       } else {
-        const existing = guestMap.get(email);
+        const existing = guestMap.get(idNumber);
         existing.totalBookings += 1;
         existing.totalSpent += booking.totalAmount + fbCharges; // Room charges + F&B charges
         if (booking.checkOut > existing.lastVisit) {
@@ -90,8 +91,9 @@ export default function GuestsPage() {
     const searchLower = searchQuery.toLowerCase();
     return (
       guest.name.toLowerCase().includes(searchLower) ||
-      guest.email.toLowerCase().includes(searchLower) ||
-      guest.phone.toLowerCase().includes(searchLower)
+      (guest.email && guest.email.toLowerCase().includes(searchLower)) ||
+      (guest.phone && guest.phone.toLowerCase().includes(searchLower)) ||
+      guest.idNumber.toLowerCase().includes(searchLower)
     );
   });
 
@@ -105,13 +107,13 @@ export default function GuestsPage() {
     try {
       const exportData = filteredGuests.map(guest => ({
         'Name': guest.name,
-        'Email': guest.email,
-        'Phone': guest.phone,
+        'Email': guest.email || '-',
+        'Phone': guest.phone || '-',
         'ID Number': guest.idNumber,
-        'Nationality': guest.nationality,
-        'Address': guest.address,
+        'Nationality': guest.nationality || '-',
+        'Address': guest.address || '-',
         'Total Bookings': guest.totalBookings,
-        'Total Spent': `$${guest.totalSpent.toFixed(2)}`,
+        'Total Spent': Math.round(guest.totalSpent).toLocaleString('en-US') + ' MMK',
         'Last Visit': guest.lastVisit.toLocaleDateString(),
         'Status': guest.status,
       }));
@@ -142,11 +144,11 @@ export default function GuestsPage() {
       const headers = ['Name', 'Email', 'Phone', 'ID Number', 'Nationality', 'Address', 'Total Bookings', 'Total Spent', 'Last Visit', 'Status'];
       const rows = filteredGuests.map(guest => [
         guest.name,
-        guest.email,
-        guest.phone,
+        guest.email || '-',
+        guest.phone || '-',
         guest.idNumber,
-        guest.nationality,
-        guest.address,
+        guest.nationality || '-',
+        guest.address || '-',
         guest.totalBookings,
         guest.totalSpent.toFixed(2),
         guest.lastVisit.toLocaleDateString(),
@@ -233,7 +235,7 @@ export default function GuestsPage() {
               <CardTitle className="text-sm font-medium text-gray-600">Total Revenue</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-purple-600">${stats.totalRevenue.toFixed(2)}</div>
+              <div className="text-2xl font-bold text-purple-600">{formatCurrency(stats.totalRevenue)}</div>
             </CardContent>
           </Card>
         </div>
@@ -345,15 +347,15 @@ export default function GuestsPage() {
                 <CardContent className="space-y-3">
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Mail className="h-4 w-4 flex-shrink-0" />
-                    <span className="truncate">{guest.email}</span>
+                    <span className="truncate">{guest.email || '-'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Phone className="h-4 w-4 flex-shrink-0" />
-                    <span>{guest.phone}</span>
+                    <span>{guest.phone || '-'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <MapPin className="h-4 w-4 flex-shrink-0" />
-                    <span className="truncate">{guest.nationality}</span>
+                    <span className="truncate">{guest.nationality || '-'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-gray-600">
                     <Calendar className="h-4 w-4 flex-shrink-0" />
@@ -367,7 +369,7 @@ export default function GuestsPage() {
                     </div>
                     <div>
                       <p className="text-xs text-gray-500">Total Spent</p>
-                      <p className="font-bold text-lg text-green-600">${guest.totalSpent.toFixed(0)}</p>
+                      <p className="font-bold text-lg text-green-600">{formatCurrency(guest.totalSpent)}</p>
                     </div>
                   </div>
                 </CardContent>
