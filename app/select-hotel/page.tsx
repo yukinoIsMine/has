@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Building2, Plus, Loader2, LogOut, Hotel as HotelIcon } from 'lucide-react';
+import { Building2, Plus, Loader2, LogOut, Hotel as HotelIcon, Users } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -31,6 +31,7 @@ import { useFirebaseAuth } from '@/hooks/useFirebaseAuth';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
 import { Hotel } from '@/types';
+import { StaffAssignmentDialog } from '@/components/staff/StaffAssignmentDialog';
 
 interface HotelForm {
   name: string;
@@ -49,6 +50,7 @@ export default function SelectHotelPage() {
   const { logout } = useFirebaseAuth();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [isStaffAssignmentOpen, setIsStaffAssignmentOpen] = useState(false);
 
   const {
     register,
@@ -125,10 +127,18 @@ export default function SelectHotelPage() {
               Choose a hotel to continue.
             </p>
           </div>
-          <Button variant="outline" onClick={handleLogout}>
-            <LogOut className="w-4 h-4 mr-2" />
-            Logout
-          </Button>
+          <div className="flex gap-2">
+            {user?.role === 'super_admin' && (
+              <Button variant="outline" onClick={() => setIsStaffAssignmentOpen(true)}>
+                <Users className="w-4 h-4 mr-2" />
+                Manage Staff Assignments
+              </Button>
+            )}
+            <Button variant="outline" onClick={handleLogout}>
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </div>
         </div>
 
         {/* User Info Card */}
@@ -351,6 +361,14 @@ export default function SelectHotelPage() {
               </p>
             </CardContent>
           </Card>
+        )}
+
+        {/* Staff Assignment Dialog */}
+        {user?.role === 'super_admin' && (
+          <StaffAssignmentDialog
+            open={isStaffAssignmentOpen}
+            onOpenChange={setIsStaffAssignmentOpen}
+          />
         )}
       </div>
     </div>

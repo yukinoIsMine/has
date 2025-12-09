@@ -24,7 +24,6 @@ import {
 } from '@/components/ui/select';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { useHotelStore } from '@/stores/hotelStore';
 import { useAuthStore } from '@/stores/authStore';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -41,7 +40,6 @@ const staffSchema = z.object({
   name: z.string().min(2, 'Name is required'),
   email: z.string().email('Valid email is required'),
   role: z.enum(['super_admin', 'manager', 'reception', 'staff']),
-  hotelId: z.string().optional(),
 });
 
 type StaffFormData = z.infer<typeof staffSchema>;
@@ -53,7 +51,6 @@ interface StaffFormDialogProps {
 }
 
 export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogProps) {
-  const { selectedHotel } = useHotelStore();
   const { user } = useAuthStore();
   const [loading, setLoading] = useState(false);
 
@@ -70,7 +67,6 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
       name: '',
       email: '',
       role: 'staff',
-      hotelId: selectedHotel?.id || '',
     },
   });
 
@@ -81,16 +77,14 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
       setValue('name', staff.name);
       setValue('email', staff.email);
       setValue('role', staff.role);
-      setValue('hotelId', staff.hotelId || '');
     } else {
       reset({
         name: '',
         email: '',
         role: 'staff',
-        hotelId: selectedHotel?.id || '',
       });
     }
-  }, [staff, setValue, reset, selectedHotel]);
+  }, [staff, setValue, reset]);
 
   const onSubmit = async (data: StaffFormData) => {
     if (!staff) {
@@ -104,13 +98,6 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
         name: data.name,
         role: data.role,
       };
-
-      // Only add hotelId if not super_admin
-      if (data.role !== 'super_admin') {
-        updateData.hotelId = data.hotelId || selectedHotel?.id;
-      } else {
-        updateData.hotelId = null;
-      }
 
       await updateDoc(doc(db, 'users', staff.id), updateData);
       toast.success('Staff member updated successfully');
@@ -131,7 +118,7 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
           <DialogTitle>{staff ? 'Edit Staff Member' : 'Staff Information'}</DialogTitle>
           <DialogDescription>
             {staff 
-              ? 'Update staff member information and role'
+              ? 'Update staff member information and role. Hotel assignment is managed from the hotel selection page.'
               : 'New staff must register through the registration page'}
           </DialogDescription>
         </DialogHeader>
@@ -144,7 +131,7 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
             <ol className="text-sm text-gray-600 mt-2 space-y-1 list-decimal list-inside">
               <li>Go to the registration page</li>
               <li>Create an account with their email</li>
-              <li>You can then assign them a role and hotel here</li>
+              <li>You can then assign them a role here and assign them to a hotel from the hotel selection page</li>
             </ol>
           </div>
         ) : (
@@ -197,22 +184,6 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
                 <p className="text-xs text-gray-500">Only Super Admins can change roles</p>
               )}
             </div>
-
-            {role !== 'super_admin' && (
-              <div className="bg-blue-50 p-3 rounded-lg text-sm">
-                <p className="text-blue-800">
-                  This staff member will be assigned to: <strong>{selectedHotel?.name}</strong>
-                </p>
-              </div>
-            )}
-
-            {role === 'super_admin' && (
-              <div className="bg-purple-50 p-3 rounded-lg text-sm">
-                <p className="text-purple-800">
-                  Super Admins have access to <strong>all hotels</strong> in the system.
-                </p>
-              </div>
-            )}
 
             <DialogFooter>
               <Button

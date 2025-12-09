@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -11,8 +11,7 @@ import {
   Trash2, 
   Users,
   Mail,
-  Shield,
-  Building2
+  Shield
 } from 'lucide-react';
 import { collection, query, where, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
@@ -48,12 +47,6 @@ interface StaffMember {
   createdAt: Date;
 }
 
-interface Hotel {
-  id: string;
-  name: string;
-  address: string;
-}
-
 const roleColors = {
   super_admin: 'bg-purple-100 text-purple-800 border-purple-200',
   manager: 'bg-blue-100 text-blue-800 border-blue-200',
@@ -72,7 +65,6 @@ export default function StaffPage() {
   const { selectedHotel } = useHotelStore();
   const { user } = useAuthStore();
   const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [hotels, setHotels] = useState<Hotel[]>([]);
   const [loading, setLoading] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
@@ -82,54 +74,16 @@ export default function StaffPage() {
   useEffect(() => {
     if (!selectedHotel || !user) {
       setStaff([]);
-      setHotels([]);
+      setLoading(false);
       return;
     }
     
     setLoading(true);
 
-    const unsubscribers: (() => void)[] = [];
-
     try {
-      // Fetch all hotels (only for super admin) with real-time listener
-      if (user.role === 'super_admin') {
-        const hotelsRef = collection(db, 'hotels');
-        const unsubscribeHotels = onSnapshot(
-          hotelsRef,
-          (snapshot) => {
-            const hotelsData: Hotel[] = snapshot.docs.map(doc => ({
-              id: doc.id,
-              name: doc.data().name,
-              address: doc.data().address,
-            }));
-            setHotels(hotelsData);
-          },
-          (error) => {
-            console.error('Error fetching hotels:', error);
-            toast.error('Failed to load hotels.');
-          }
-        );
-        unsubscribers.push(unsubscribeHotels);
-      } else {
-        // For managers, just set their current hotel
-        setHotels([{
-          id: selectedHotel.id,
-          name: selectedHotel.name,
-          address: selectedHotel.address,
-        }]);
-      }
-
-      // Fetch staff with real-time listener
+      // Fetch staff for the selected hotel only
       const usersRef = collection(db, 'users');
-      let q;
-      
-      if (user.role === 'super_admin') {
-        // Super admin sees all users
-        q = query(usersRef);
-      } else {
-        // Managers see only their hotel staff
-        q = query(usersRef, where('hotelId', '==', selectedHotel.id));
-      }
+      const q = query(usersRef, where('hotelId', '==', selectedHotel.id));
 
       const unsubscribeStaff = onSnapshot(
         q,
@@ -149,16 +103,15 @@ export default function StaffPage() {
           setLoading(false);
         }
       );
-      unsubscribers.push(unsubscribeStaff);
+
+      return () => {
+        unsubscribeStaff();
+      };
     } catch (error) {
       console.error('Error setting up listeners:', error);
       toast.error('Failed to initialize data listeners.');
       setLoading(false);
     }
-
-    return () => {
-      unsubscribers.forEach(unsubscribe => unsubscribe());
-    };
   }, [selectedHotel, user]);
 
   const handleEdit = (member: StaffMember) => {
@@ -181,109 +134,12 @@ export default function StaffPage() {
     }
   };
 
-  // Group staff by hotel
-  const staffByHotel = useMemo(() => {
-    const grouped: Record<string, StaffMember[]> = {};
-    
-    staff.forEach(member => {
-      if (member.role === 'super_admin' || !member.hotelId) {
-        // Unassigned or super admin
-        if (!grouped['unassigned']) grouped['unassigned'] = [];
-        grouped['unassigned'].push(member);
-      } else {
-        // Assigned to a hotel
-        if (!grouped[member.hotelId]) grouped[member.hotelId] = [];
-        grouped[member.hotelId].push(member);
-      }
-    });
-
-    return grouped;
-  }, [staff]);
-
   const stats = {
     total: staff.length,
     managers: staff.filter(s => s.role === 'manager').length,
     reception: staff.filter(s => s.role === 'reception').length,
     staff: staff.filter(s => s.role === 'staff').length,
   };
-
-  const StaffTable = ({ members, hotelName }: { members: StaffMember[], hotelName: string }) => (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Building2 className="h-5 w-5" />
-          {hotelName}
-          <Badge variant="outline" className="ml-2">
-            {members.length} {members.length === 1 ? 'member' : 'members'}
-          </Badge>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {members.map((member) => (
-              <TableRow key={member.id}>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-white font-bold">
-                      {member.name.charAt(0).toUpperCase()}
-                    </div>
-                    <span className="font-medium">{member.name}</span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Mail className="h-4 w-4" />
-                    {member.email}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge className={roleColors[member.role]} variant="outline">
-                    <Shield className="h-3 w-3 mr-1" />
-                    {roleLabels[member.role]}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  {user?.role === 'super_admin' || user?.role === 'manager' ? (
-                    <div className="flex gap-2 justify-end">
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={() => handleEdit(member)}
-                      >
-                        <Edit className="h-3 w-3 mr-1" />
-                        Edit
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        className="text-red-600 hover:bg-red-50"
-                        onClick={() => {
-                          setStaffToDelete(member.id);
-                          setDeleteDialogOpen(true);
-                        }}
-                        disabled={member.id === user?.uid}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  );
 
   return (
     <DashboardLayout>
@@ -292,7 +148,9 @@ export default function StaffPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Staff Management</h1>
-            <p className="text-gray-600 mt-1">Manage hotel staff organized by location</p>
+            <p className="text-gray-600 mt-1">
+              Manage staff for {selectedHotel?.name || 'selected hotel'}
+            </p>
           </div>
           <Button onClick={() => {
             setEditingStaff(null);
@@ -339,7 +197,7 @@ export default function StaffPage() {
           </Card>
         </div>
 
-        {/* Staff Tables Organized by Hotel */}
+        {/* Staff Table */}
         {loading ? (
           <Card>
             <CardContent className="py-12 text-center">
@@ -359,29 +217,81 @@ export default function StaffPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-6">
-            {/* Staff by Hotel */}
-            {hotels.map(hotel => {
-              const hotelStaff = staffByHotel[hotel.id];
-              if (!hotelStaff || hotelStaff.length === 0) return null;
-              
-              return (
-                <StaffTable 
-                  key={hotel.id}
-                  members={hotelStaff}
-                  hotelName={hotel.name}
-                />
-              );
-            })}
-
-            {/* Unassigned Staff */}
-            {staffByHotel['unassigned'] && staffByHotel['unassigned'].length > 0 && (
-              <StaffTable 
-                members={staffByHotel['unassigned']}
-                hotelName="Unassigned / Super Admins"
-              />
-            )}
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Staff Members
+                <Badge variant="outline" className="ml-2">
+                  {staff.length} {staff.length === 1 ? 'member' : 'members'}
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Role</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {staff.map((member) => (
+                    <TableRow key={member.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center text-white font-bold">
+                            {member.name.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="font-medium">{member.name}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2 text-sm text-gray-600">
+                          <Mail className="h-4 w-4" />
+                          {member.email}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge className={roleColors[member.role]} variant="outline">
+                          <Shield className="h-3 w-3 mr-1" />
+                          {roleLabels[member.role]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {user?.role === 'super_admin' || user?.role === 'manager' ? (
+                          <div className="flex gap-2 justify-end">
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              onClick={() => handleEdit(member)}
+                            >
+                              <Edit className="h-3 w-3 mr-1" />
+                              Edit
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              className="text-red-600 hover:bg-red-50"
+                              onClick={() => {
+                                setStaffToDelete(member.id);
+                                setDeleteDialogOpen(true);
+                              }}
+                              disabled={member.id === user?.uid}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         )}
       </div>
 
