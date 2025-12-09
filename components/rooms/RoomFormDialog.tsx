@@ -98,6 +98,8 @@ export function RoomFormDialog({ open, onOpenChange, room }: RoomFormDialogProps
           ...data,
           hotelId: '', // Will be set by the hook
           amenities: [],
+          miniBar: [],
+          maintenanceStatus: 'ok',
         });
         toast.success('Room created successfully');
       }

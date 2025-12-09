@@ -12,7 +12,7 @@ import {
   orderBy 
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { Room, RoomStatus } from '@/types';
+import { Room, RoomStatus, RoomAmenity, MaintenanceStatus } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
 
 export const useRooms = () => {
@@ -115,6 +115,16 @@ export const useRooms = () => {
     }
   };
 
+  // Update room amenities
+  const updateAmenities = async (id: string, amenities: RoomAmenity[]) => {
+    return updateRoom(id, { amenities });
+  };
+
+  // Update room maintenance status
+  const updateMaintenanceStatus = async (id: string, maintenanceStatus: MaintenanceStatus) => {
+    return updateRoom(id, { maintenanceStatus });
+  };
+
   useEffect(() => {
     if (!selectedHotel) {
       setRooms([]);
@@ -162,6 +172,8 @@ export const useRooms = () => {
     createRoom,
     updateRoom,
     updateRoomStatus,
+    updateAmenities,
+    updateMaintenanceStatus,
     deleteRoom,
   };
 };

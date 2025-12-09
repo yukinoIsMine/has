@@ -398,6 +398,150 @@ service cloud.firestore {
 
     // ============================================
 
+    // ============================================
+
+    // MINI-BAR CONSUMPTION SUBCOLLECTION
+
+    // ============================================
+
+    match /hotels/{hotelId}/minibar_consumption/{consumptionId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Reception and managers can create consumption records
+
+      allow create: if isAuthenticated() && canManageHotel(hotelId);
+
+      
+
+      // No updates or deletes (consumption records are immutable)
+
+      allow update, delete: if false;
+
+    }
+
+    
+
+    // ============================================
+
+    // HOUSEKEEPING TASKS SUBCOLLECTION
+
+    // ============================================
+
+    match /hotels/{hotelId}/housekeeping_tasks/{taskId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Reception and managers can create and manage tasks
+
+      allow create, update: if isAuthenticated() && canManageHotel(hotelId);
+
+      
+
+      // Staff can update their assigned tasks
+
+      allow update: if isAuthenticated() && 
+
+                       belongsToHotel(hotelId) && 
+
+                       resource.data.assignedTo == request.auth.uid;
+
+      
+
+      // Only managers can delete tasks
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // MAINTENANCE LOGS SUBCOLLECTION
+
+    // ============================================
+
+    match /hotels/{hotelId}/maintenance_logs/{logId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Anyone in the hotel can report issues
+
+      allow create: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Reception and managers can update maintenance logs
+
+      allow update: if isAuthenticated() && canManageHotel(hotelId);
+
+      
+
+      // Staff can update logs assigned to them
+
+      allow update: if isAuthenticated() && 
+
+                       belongsToHotel(hotelId) && 
+
+                       resource.data.assignedTo == request.auth.uid;
+
+      
+
+      // Only managers can delete logs
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // ROOM INSPECTIONS SUBCOLLECTION
+
+    // ============================================
+
+    match /hotels/{hotelId}/room_inspections/{inspectionId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Reception and managers can create inspections
+
+      allow create: if isAuthenticated() && canManageHotel(hotelId);
+
+      
+
+      // No updates (inspections are immutable records)
+
+      allow update: if false;
+
+      
+
+      // Only managers can delete inspections
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
     // CATCH-ALL (Deny everything else)
 
     // ============================================

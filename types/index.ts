@@ -32,6 +32,43 @@ export interface Hotel {
 // Room Types
 export type RoomStatus = 'clean' | 'dirty' | 'inspect' | 'maintenance' | 'occupied' | 'available';
 export type RoomType = 'single' | 'double' | 'suite' | 'deluxe' | 'executive';
+export type MaintenanceStatus = 'ok' | 'needs_attention' | 'under_maintenance';
+
+// Room Amenities Types
+export type AmenityType = 'towels' | 'bed_linens' | 'toiletries' | 'pillows' | 'blankets';
+export type AmenityCondition = 'good' | 'worn' | 'needs_replacement';
+
+export interface RoomAmenity {
+  amenityType: AmenityType;
+  quantity: number;
+  condition: AmenityCondition;
+}
+
+// Mini-bar Types
+export interface MiniBarItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  price: number;
+  lastRestocked?: Date;
+}
+
+export interface MiniBarConsumption {
+  id: string;
+  hotelId: string;
+  roomId: string;
+  bookingId?: string;
+  items: {
+    productId: string;
+    productName: string;
+    quantity: number;
+    price: number;
+    subtotal: number;
+  }[];
+  totalAmount: number;
+  recordedBy: string;
+  createdAt: Date;
+}
 
 export interface Room {
   id: string;
@@ -44,7 +81,10 @@ export interface Room {
   floor: number;
   maxOccupancy: number;
   description?: string;
-  amenities?: string[];
+  amenities?: RoomAmenity[];
+  miniBar?: MiniBarItem[];
+  lastInspection?: Date;
+  maintenanceStatus: MaintenanceStatus;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -153,4 +193,75 @@ export interface Order {
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
+}
+
+// Housekeeping Types
+export type HousekeepingTaskType = 'daily_cleaning' | 'checkout_cleaning' | 'turndown_service';
+export type HousekeepingTaskStatus = 'pending' | 'in_progress' | 'completed';
+
+export interface HousekeepingTask {
+  id: string;
+  hotelId: string;
+  roomId: string;
+  roomNumber: string;
+  taskType: HousekeepingTaskType;
+  status: HousekeepingTaskStatus;
+  assignedTo?: string; // Staff ID
+  assignedToName?: string; // Staff name for display
+  scheduledDate: Date;
+  startedAt?: Date;
+  completedAt?: Date;
+  completedBy?: string;
+  notes?: string;
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Maintenance Types
+export type MaintenanceIssueType = 'plumbing' | 'electrical' | 'hvac' | 'furniture' | 'appliance' | 'other';
+export type MaintenancePriority = 'low' | 'medium' | 'high' | 'urgent';
+export type MaintenanceLogStatus = 'reported' | 'in_progress' | 'completed';
+
+export interface MaintenanceLog {
+  id: string;
+  hotelId: string;
+  roomId: string;
+  roomNumber: string;
+  issueType: MaintenanceIssueType;
+  priority: MaintenancePriority;
+  description: string;
+  status: MaintenanceLogStatus;
+  reportedBy: string;
+  reportedByName?: string;
+  assignedTo?: string;
+  assignedToName?: string;
+  startedAt?: Date;
+  completedAt?: Date;
+  resolutionNotes?: string;
+  estimatedCost?: number;
+  actualCost?: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Room Inspection Types
+export type InspectionStatus = 'pass' | 'fail';
+
+export interface RoomInspection {
+  id: string;
+  hotelId: string;
+  roomId: string;
+  roomNumber: string;
+  inspectorId: string;
+  inspectorName: string;
+  cleanliness: number; // 1-5 rating
+  amenitiesComplete: boolean;
+  miniBarStocked: boolean;
+  maintenanceNeeded: boolean;
+  overallStatus: InspectionStatus;
+  notes?: string;
+  issues?: string[];
+  inspectionDate: Date;
+  createdAt: Date;
 }
