@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHotelStore } from '@/stores/hotelStore';
 import { useFirebaseAuth } from '@/hooks/useFirebaseAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
 import { Hotel } from '@/types';
 
@@ -30,6 +31,7 @@ export function Header({ onMenuClick, hotels = [] }: HeaderProps) {
   const { user } = useAuth();
   const { logout } = useFirebaseAuth();
   const { selectedHotel, setSelectedHotel } = useHotelStore();
+  const { customRole } = usePermissions();
   const [isHotelMenuOpen, setIsHotelMenuOpen] = useState(false);
 
   const handleLogout = async () => {
@@ -147,7 +149,11 @@ export function Header({ onMenuClick, hotels = [] }: HeaderProps) {
                 <div className="hidden flex-col items-start md:flex">
                   <span className="text-sm font-medium">{user?.name}</span>
                   <span className="text-xs text-muted-foreground capitalize">
-                    {user?.role.replace('_', ' ')}
+                    {user?.role === 'super_admin'
+                      ? 'Super Admin'
+                      : customRole?.name
+                      ? customRole.name
+                      : 'No Role'}
                   </span>
                 </div>
                 <ChevronDown className="h-4 w-4 opacity-50" />
@@ -159,7 +165,11 @@ export function Header({ onMenuClick, hotels = [] }: HeaderProps) {
                   <p className="text-sm font-medium">{user?.name}</p>
                   <p className="text-xs text-muted-foreground">{user?.email}</p>
                   <Badge variant="secondary" className="w-fit mt-1">
-                    {user?.role.replace('_', ' ')}
+                    {user?.role === 'super_admin'
+                      ? 'Super Admin'
+                      : customRole?.name
+                      ? customRole.name
+                      : 'No Role'}
                   </Badge>
                 </div>
               </DropdownMenuLabel>

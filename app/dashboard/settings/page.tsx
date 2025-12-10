@@ -21,11 +21,16 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { RoleList } from '@/components/rbac/RoleList';
+import { usePermissions } from '@/hooks/usePermissions';
 
 export default function SettingsPage() {
   const { selectedHotel } = useHotelStore();
   const { user } = useAuthStore();
+  const { hasPermission, customRole } = usePermissions();
   const [loading, setLoading] = useState(false);
+  const isSuperAdmin = user?.role === 'super_admin';
 
   // Hotel Settings
   const [hotelName, setHotelName] = useState('');
@@ -96,7 +101,7 @@ export default function SettingsPage() {
     }
   };
 
-  const canEditHotel = user?.role === 'super_admin' || user?.role === 'manager';
+  const canEditHotel = user?.role === 'super_admin' || (user?.customRoleId && hasPermission('settings'));
 
   return (
     <DashboardLayout>
@@ -146,7 +151,13 @@ export default function SettingsPage() {
               <Label>Role</Label>
               <div className="flex items-center gap-2">
                 <Shield className="h-4 w-4 text-purple-600" />
-                <span className="font-medium capitalize">{user?.role?.replace('_', ' ')}</span>
+                <span className="font-medium">
+                  {user?.role === 'super_admin'
+                    ? 'Super Admin'
+                    : customRole?.name
+                    ? customRole.name
+                    : 'No Role Assigned'}
+                </span>
               </div>
             </div>
 
@@ -252,6 +263,24 @@ export default function SettingsPage() {
             )}
           </CardContent>
         </Card>
+
+        {/* Role Management - Super Admin Only */}
+        {isSuperAdmin && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="h-5 w-5" />
+                Role Management
+              </CardTitle>
+              <CardDescription>
+                Create and manage custom roles with granular permissions for your hotel staff
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <RoleList />
+            </CardContent>
+          </Card>
+        )}
 
         {/* System Information */}
         <Card>

@@ -28,7 +28,6 @@ import {
 } from '@/components/ui/select';
 import { useFirebaseAuth } from '@/hooks/useFirebaseAuth';
 import { useAuth } from '@/contexts/AuthContext';
-import { UserRole } from '@/types';
 import { toast } from 'sonner';
 
 const registerSchema = z.object({
@@ -36,7 +35,6 @@ const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   confirmPassword: z.string(),
-  role: z.enum(['super_admin', 'manager', 'reception', 'staff']),
 }).refine((data) => data.password === data.confirmPassword, {
   message: "Passwords don't match",
   path: ['confirmPassword'],
@@ -53,13 +51,9 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
-    defaultValues: {
-      role: 'staff',
-    },
   });
 
   // Redirect to select-hotel when user is authenticated and verified
@@ -75,8 +69,8 @@ export default function RegisterPage() {
 
   const onSubmit = async (data: RegisterForm) => {
     try {
-      await registerUser(data.email, data.password, data.name, data.role as UserRole);
-      toast.success('Account created! Please verify your email.');
+      await registerUser(data.email, data.password, data.name);
+      toast.success('Account created! Please verify your email. A Super Admin will assign you a role.');
       // Don't manually redirect - let the useEffect handle it
     } catch (error) {
       console.error('Registration error:', error);
@@ -124,26 +118,6 @@ export default function RegisterPage() {
               />
               {errors.email && (
                 <p className="text-sm text-red-500">{errors.email.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="role">Role</Label>
-              <Select
-                onValueChange={(value) => setValue('role', value as UserRole)}
-                defaultValue="staff"
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="super_admin">Super Admin</SelectItem>
-                  <SelectItem value="manager">Manager</SelectItem>
-                  <SelectItem value="reception">Reception</SelectItem>
-                  <SelectItem value="staff">Staff</SelectItem>
-                </SelectContent>
-              </Select>
-              {errors.role && (
-                <p className="text-sm text-red-500">{errors.role.message}</p>
               )}
             </div>
             <div className="space-y-2">

@@ -36,7 +36,8 @@ interface StaffMember {
   id: string;
   name: string;
   email: string;
-  role: 'super_admin' | 'manager' | 'reception' | 'staff';
+  role: 'super_admin' | null;
+  customRoleId?: string | null;
   hotelId?: string | null;
 }
 
@@ -230,9 +231,9 @@ export function StaffAssignmentDialog({ open, onOpenChange }: StaffAssignmentDia
                             ? 'Super Admin'
                             : member.role === 'manager'
                             ? 'Manager'
-                            : member.role === 'reception'
-                            ? 'Reception'
-                            : 'Staff'}
+                              : member.customRoleId
+                            ? 'Custom Role'
+                            : 'No Role'}
                         </Badge>
                       </TableCell>
                       <TableCell>

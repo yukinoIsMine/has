@@ -22,24 +22,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useAuthStore } from '@/stores/authStore';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
+import { UserRoleAssignment } from '@/components/rbac/UserRoleAssignment';
+import { useCustomRoles } from '@/hooks/useCustomRoles';
 
 interface StaffMember {
   id: string;
   name: string;
   email: string;
-  role: 'super_admin' | 'manager' | 'reception' | 'staff';
+  role: 'super_admin' | null;
+  customRoleId?: string | null;
   hotelId?: string;
 }
 
 const staffSchema = z.object({
   name: z.string().min(2, 'Name is required'),
   email: z.string().email('Valid email is required'),
-  role: z.enum(['super_admin', 'manager', 'reception', 'staff']),
+  customRoleId: z.string().nullable(),
 });
 
 type StaffFormData = z.infer<typeof staffSchema>;
@@ -52,13 +55,14 @@ interface StaffFormDialogProps {
 
 export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogProps) {
   const { user } = useAuthStore();
+  const { roles } = useCustomRoles();
   const [loading, setLoading] = useState(false);
+  const [customRoleId, setCustomRoleId] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
     formState: { errors },
   } = useForm<StaffFormData>({
@@ -66,23 +70,23 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
     defaultValues: {
       name: '',
       email: '',
-      role: 'staff',
+      customRoleId: null,
     },
   });
-
-  const role = watch('role');
 
   useEffect(() => {
     if (staff) {
       setValue('name', staff.name);
       setValue('email', staff.email);
-      setValue('role', staff.role);
+      setCustomRoleId(staff.customRoleId || null);
+      setValue('customRoleId', staff.customRoleId || null);
     } else {
       reset({
         name: '',
         email: '',
-        role: 'staff',
+        customRoleId: null,
       });
+      setCustomRoleId(null);
     }
   }, [staff, setValue, reset]);
 
@@ -92,12 +96,24 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
       return;
     }
 
+    // Only Super Admin can assign roles
+    if (user?.role !== 'super_admin' && !user?.customRoleId) {
+      toast.error('Only Super Admin can assign roles');
+      return;
+    }
+
     setLoading(true);
     try {
       const updateData: Record<string, unknown> = {
         name: data.name,
-        role: data.role,
+        customRoleId: customRoleId || null,
+        updatedAt: serverTimestamp(),
       };
+
+      // If assigning a role, ensure role field is null (not super_admin)
+      if (customRoleId) {
+        updateData.role = null;
+      }
 
       await updateDoc(doc(db, 'users', staff.id), updateData);
       toast.success('Staff member updated successfully');
@@ -158,32 +174,28 @@ export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogPr
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="role">Role *</Label>
-              <Select 
-                value={role} 
-                onValueChange={(value) => setValue('role', value as StaffFormData['role'])}
+            {staff.role === 'super_admin' ? (
+              <div className="space-y-2">
+                <Label>Role</Label>
+                <div className="p-3 bg-purple-50 border border-purple-200 rounded-md">
+                  <p className="text-sm font-medium text-purple-900">Super Admin</p>
+                  <p className="text-xs text-purple-700 mt-1">This user has full system access</p>
+                </div>
+              </div>
+            ) : (
+              <UserRoleAssignment
+                value={customRoleId}
+                onChange={(roleId) => {
+                  setCustomRoleId(roleId);
+                  setValue('customRoleId', roleId);
+                }}
+                required={false}
                 disabled={loading || user?.role !== 'super_admin'}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {user?.role === 'super_admin' && (
-                    <SelectItem value="super_admin">Super Admin (All Hotels)</SelectItem>
-                  )}
-                  <SelectItem value="manager">Manager</SelectItem>
-                  <SelectItem value="reception">Reception</SelectItem>
-                  <SelectItem value="staff">Staff</SelectItem>
-                </SelectContent>
-              </Select>
-              {errors.role && (
-                <p className="text-sm text-red-500">{errors.role.message}</p>
-              )}
-              {user?.role !== 'super_admin' && (
-                <p className="text-xs text-gray-500">Only Super Admins can change roles</p>
-              )}
-            </div>
+              />
+            )}
+            {user?.role !== 'super_admin' && staff.role !== 'super_admin' && (
+              <p className="text-xs text-gray-500">Only Super Admins can assign roles</p>
+            )}
 
             <DialogFooter>
               <Button

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Building2, Plus, Loader2, LogOut, Hotel as HotelIcon, Users } from 'lucide-react';
+import { Building2, Plus, Loader2, LogOut, Hotel as HotelIcon, Users, Shield } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -28,10 +28,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useHotels } from '@/hooks/useHotels';
 import { useHotelStore } from '@/stores/hotelStore';
 import { useFirebaseAuth } from '@/hooks/useFirebaseAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
 import { useForm } from 'react-hook-form';
 import { Hotel } from '@/types';
 import { StaffAssignmentDialog } from '@/components/staff/StaffAssignmentDialog';
+import { EmailWhitelistDialog } from '@/components/auth/EmailWhitelistDialog';
 
 interface HotelForm {
   name: string;
@@ -48,9 +50,11 @@ export default function SelectHotelPage() {
   const { hotels, loading: hotelsLoading, createHotel } = useHotels();
   const { setSelectedHotel } = useHotelStore();
   const { logout } = useFirebaseAuth();
+  const { customRole } = usePermissions();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [isStaffAssignmentOpen, setIsStaffAssignmentOpen] = useState(false);
+  const [isEmailWhitelistOpen, setIsEmailWhitelistOpen] = useState(false);
 
   const {
     register,
@@ -129,10 +133,16 @@ export default function SelectHotelPage() {
           </div>
           <div className="flex gap-2">
             {user?.role === 'super_admin' && (
-              <Button variant="outline" onClick={() => setIsStaffAssignmentOpen(true)}>
-                <Users className="w-4 h-4 mr-2" />
-                Manage Staff Assignments
-              </Button>
+              <>
+                <Button variant="outline" onClick={() => setIsEmailWhitelistOpen(true)}>
+                  <Shield className="w-4 h-4 mr-2" />
+                  Email Whitelist
+                </Button>
+                <Button variant="outline" onClick={() => setIsStaffAssignmentOpen(true)}>
+                  <Users className="w-4 h-4 mr-2" />
+                  Manage Staff Assignments
+                </Button>
+              </>
             )}
             <Button variant="outline" onClick={handleLogout}>
               <LogOut className="w-4 h-4 mr-2" />
@@ -155,7 +165,11 @@ export default function SelectHotelPage() {
                 </div>
               </div>
               <Badge variant="secondary" className="text-sm px-3 py-1">
-                {user?.role?.replace('_', ' ').toUpperCase()}
+                {user?.role === 'super_admin'
+                  ? 'SUPER ADMIN'
+                  : customRole?.name
+                  ? customRole.name.toUpperCase()
+                  : 'NO ROLE'}
               </Badge>
             </div>
           </CardContent>
@@ -165,10 +179,9 @@ export default function SelectHotelPage() {
         {user?.role !== 'super_admin' && hotels.length > 0 && (
           <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-blue-800">
-              <strong>Your assigned hotel:</strong> You have access to {hotels[0].name}. 
-              {user?.role === 'manager' ? ' As a Manager, you have full control of this hotel.' : 
-               user?.role === 'reception' ? ' As Reception staff, you can manage bookings and guests.' :
-               ' As Staff, you can access POS and view orders.'}
+              <strong>Your assigned hotel:</strong> You have access to {hotels[0].name}.
+              {user?.customRoleId ? ' Your role permissions determine what you can access.' : 
+               ' Please contact your administrator to assign you a role.'}
             </p>
           </div>
         )}
@@ -365,10 +378,16 @@ export default function SelectHotelPage() {
 
         {/* Staff Assignment Dialog */}
         {user?.role === 'super_admin' && (
-          <StaffAssignmentDialog
-            open={isStaffAssignmentOpen}
-            onOpenChange={setIsStaffAssignmentOpen}
-          />
+          <>
+            <EmailWhitelistDialog
+              open={isEmailWhitelistOpen}
+              onOpenChange={setIsEmailWhitelistOpen}
+            />
+            <StaffAssignmentDialog
+              open={isStaffAssignmentOpen}
+              onOpenChange={setIsStaffAssignmentOpen}
+            />
+          </>
         )}
       </div>
     </div>

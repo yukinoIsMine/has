@@ -7,9 +7,8 @@ import {
   updateProfile,
   sendEmailVerification,
 } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase/config';
-import { UserRole } from '@/types';
 
 export const useFirebaseAuth = () => {
   const [loading, setLoading] = useState(false);
@@ -33,13 +32,25 @@ export const useFirebaseAuth = () => {
   const register = async (
     email: string,
     password: string,
-    name: string,
-    role: UserRole,
-    hotelId?: string
+    name: string
   ) => {
     setLoading(true);
     setError(null);
     try {
+      // Step 0: Check if email is authorized (whitelist check)
+      console.log('🔵 Step 0: Checking email authorization...');
+      const normalizedEmail = email.toLowerCase().trim();
+      const emailsRef = collection(db, 'authorizedEmails');
+      const q = query(emailsRef, where('email', '==', normalizedEmail));
+      const querySnapshot = await getDocs(q);
+      
+      if (querySnapshot.empty) {
+        const errorMsg = 'This email address is not authorized to create an account. Please contact your administrator.';
+        setError(errorMsg);
+        throw new Error(errorMsg);
+      }
+      console.log('✅ Step 0 Complete: Email is authorized');
+
       console.log('🔵 Step 1: Creating Firebase Auth account...');
       const result = await createUserWithEmailAndPassword(auth, email, password);
       const user = result.user;
@@ -51,13 +62,14 @@ export const useFirebaseAuth = () => {
 
       console.log('🔵 Step 3: Creating Firestore user document...');
       console.log('Document path: users/' + user.uid);
-      console.log('Document data:', { email, name, role, hotelId: hotelId || null });
+      console.log('Document data:', { email, name, role: null, customRoleId: null, hotelId: null });
       
       await setDoc(doc(db, 'users', user.uid), {
         email,
         name,
-        role,
-        hotelId: hotelId || null,
+        role: null, // No role assigned initially
+        customRoleId: null, // Will be assigned by Super Admin
+        hotelId: null, // Will be assigned by Super Admin
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

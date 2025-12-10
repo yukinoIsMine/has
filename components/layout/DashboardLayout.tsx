@@ -8,6 +8,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHotelStore } from '@/stores/hotelStore';
 import { useHotels } from '@/hooks/useHotels';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Loader2 } from 'lucide-react';
 
 interface DashboardLayoutProps {
@@ -19,6 +20,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user, loading: authLoading } = useAuth();
   const { selectedHotel } = useHotelStore();
   const { hotels, fetchHotels } = useHotels();
+  const { hasAssignedRole, loading: permissionsLoading } = usePermissions();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -26,8 +28,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       router.push('/login');
     } else if (!authLoading && user && !selectedHotel) {
       router.push('/select-hotel');
+    } else if (!authLoading && !permissionsLoading && user && selectedHotel) {
+      // Check if user has assigned role (super_admin always has access)
+      if (user.role !== 'super_admin' && !hasAssignedRole()) {
+        router.push('/pending-role');
+      }
     }
-  }, [user, authLoading, selectedHotel, router]);
+  }, [user, authLoading, selectedHotel, router, hasAssignedRole, permissionsLoading]);
 
   useEffect(() => {
     if (user) {
@@ -48,13 +55,13 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     <div className="flex h-screen overflow-hidden bg-gray-50">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col">
-        <Sidebar userRole={user.role} hotelName={selectedHotel.name} />
+        <Sidebar hotelName={selectedHotel.name} />
       </aside>
 
       {/* Mobile Sidebar (Sheet/Drawer) */}
       <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
         <SheetContent side="left" className="w-64 p-0">
-          <Sidebar userRole={user.role} hotelName={selectedHotel.name} />
+          <Sidebar hotelName={selectedHotel.name} />
         </SheetContent>
       </Sheet>
 

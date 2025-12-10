@@ -49,8 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               uid: firebaseUser.uid,
               email: firebaseUser.email || '',
               name: userData.name || '',
-              role: userData.role || 'staff',
-              hotelId: userData.hotelId,
+              role: userData.role || null, // Only super_admin or null
+              customRoleId: userData.customRoleId || null,
+              hotelId: userData.hotelId || null,
               emailVerified: firebaseUser.emailVerified,
               createdAt: userData.createdAt?.toDate() || new Date(),
               updatedAt: userData.updatedAt?.toDate() || new Date(),
@@ -62,6 +63,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } catch (error) {
           console.error('Error fetching user data:', error);
+          if (error instanceof Error) {
+            const errorDetails: Record<string, any> = {
+              message: error.message || 'Unknown error',
+            };
+            if ((error as any).code) {
+              errorDetails.code = (error as any).code;
+            }
+            if (error.stack) {
+              errorDetails.stack = error.stack;
+            }
+            if (Object.keys(errorDetails).length > 0) {
+              console.error('Error details:', errorDetails);
+            }
+          } else if (error) {
+            console.error('Error details:', {
+              error: String(error),
+              type: typeof error,
+            });
+          }
           setUser(null);
         }
       } else {

@@ -34,6 +34,7 @@ const productSchema = z.object({
   price: z.number().min(0, 'Price must be positive'),
   cost: z.number().min(0, 'Cost must be positive'),
   stock: z.number().min(0, 'Stock cannot be negative'),
+  lowStockThreshold: z.number().min(0, 'Threshold cannot be negative').optional(),
   description: z.string().optional(),
 });
 
@@ -63,6 +64,7 @@ export function ProductFormDialog({ open, onOpenChange, product }: ProductFormDi
       price: 0,
       cost: 0,
       stock: 0,
+      lowStockThreshold: 10,
       description: '',
     },
   });
@@ -76,6 +78,7 @@ export function ProductFormDialog({ open, onOpenChange, product }: ProductFormDi
       setValue('price', product.price);
       setValue('cost', product.cost);
       setValue('stock', product.stock);
+      setValue('lowStockThreshold', product.lowStockThreshold ?? 10);
       setValue('description', product.description || '');
     } else {
       reset();
@@ -176,18 +179,34 @@ export function ProductFormDialog({ open, onOpenChange, product }: ProductFormDi
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="stock">Stock Quantity *</Label>
-            <Input
-              id="stock"
-              type="number"
-              placeholder="100"
-              {...register('stock', { valueAsNumber: true })}
-              disabled={loading}
-            />
-            {errors.stock && (
-              <p className="text-sm text-red-500">{errors.stock.message}</p>
-            )}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="stock">Stock Quantity *</Label>
+              <Input
+                id="stock"
+                type="number"
+                placeholder="100"
+                {...register('stock', { valueAsNumber: true })}
+                disabled={loading}
+              />
+              {errors.stock && (
+                <p className="text-sm text-red-500">{errors.stock.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="lowStockThreshold">Low Stock Threshold</Label>
+              <Input
+                id="lowStockThreshold"
+                type="number"
+                placeholder="10"
+                {...register('lowStockThreshold', { valueAsNumber: true })}
+                disabled={loading}
+              />
+              {errors.lowStockThreshold && (
+                <p className="text-sm text-red-500">{errors.lowStockThreshold.message}</p>
+              )}
+            </div>
           </div>
 
           <div className="space-y-2">

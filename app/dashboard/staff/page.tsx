@@ -13,12 +13,14 @@ import {
   Mail,
   Shield
 } from 'lucide-react';
-import { collection, query, where, onSnapshot, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useHotelStore } from '@/stores/hotelStore';
 import { useAuthStore } from '@/stores/authStore';
 import { toast } from 'sonner';
 import { StaffFormDialog } from '@/components/staff/StaffFormDialog';
+import { useCustomRoles } from '@/hooks/useCustomRoles';
+import { CustomRole } from '@/types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,34 +44,32 @@ interface StaffMember {
   id: string;
   name: string;
   email: string;
-  role: 'super_admin' | 'manager' | 'reception' | 'staff';
+  role: 'super_admin' | null;
+  customRoleId?: string | null;
   hotelId?: string;
   createdAt: Date;
 }
 
-const roleColors = {
-  super_admin: 'bg-purple-100 text-purple-800 border-purple-200',
-  manager: 'bg-blue-100 text-blue-800 border-blue-200',
-  reception: 'bg-green-100 text-green-800 border-green-200',
-  staff: 'bg-gray-100 text-gray-800 border-gray-200',
-};
-
-const roleLabels = {
-  super_admin: 'Super Admin',
-  manager: 'Manager',
-  reception: 'Reception',
-  staff: 'Staff',
-};
-
 export default function StaffPage() {
   const { selectedHotel } = useHotelStore();
   const { user } = useAuthStore();
+  const { roles: customRoles } = useCustomRoles();
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [roleMap, setRoleMap] = useState<Record<string, CustomRole>>({});
   const [loading, setLoading] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [staffToDelete, setStaffToDelete] = useState<string | null>(null);
+
+  // Build role map
+  useEffect(() => {
+    const map: Record<string, CustomRole> = {};
+    customRoles.forEach((role) => {
+      map[role.id] = role;
+    });
+    setRoleMap(map);
+  }, [customRoles]);
 
   useEffect(() => {
     if (!selectedHotel || !user) {
@@ -134,11 +134,25 @@ export default function StaffPage() {
     }
   };
 
+  const getRoleName = (member: StaffMember): string => {
+    if (member.role === 'super_admin') return 'Super Admin';
+    if (member.customRoleId && roleMap[member.customRoleId]) {
+      return roleMap[member.customRoleId].name;
+    }
+    return 'No Role Assigned';
+  };
+
+  const getRoleBadgeColor = (member: StaffMember): string => {
+    if (member.role === 'super_admin') return 'bg-purple-100 text-purple-800 border-purple-200';
+    if (member.customRoleId) return 'bg-blue-100 text-blue-800 border-blue-200';
+    return 'bg-gray-100 text-gray-800 border-gray-200';
+  };
+
   const stats = {
     total: staff.length,
-    managers: staff.filter(s => s.role === 'manager').length,
-    reception: staff.filter(s => s.role === 'reception').length,
-    staff: staff.filter(s => s.role === 'staff').length,
+    withRole: staff.filter(s => s.role === 'super_admin' || s.customRoleId).length,
+    withoutRole: staff.filter(s => s.role !== 'super_admin' && !s.customRoleId).length,
+    superAdmin: staff.filter(s => s.role === 'super_admin').length,
   };
 
   return (
@@ -173,26 +187,26 @@ export default function StaffPage() {
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-gray-600">Managers</CardTitle>
+              <CardTitle className="text-sm font-medium text-gray-600">With Role</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-blue-600">{stats.managers}</div>
+              <div className="text-2xl font-bold text-green-600">{stats.withRole}</div>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-gray-600">Reception</CardTitle>
+              <CardTitle className="text-sm font-medium text-gray-600">Pending Assignment</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-green-600">{stats.reception}</div>
+              <div className="text-2xl font-bold text-yellow-600">{stats.withoutRole}</div>
             </CardContent>
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-gray-600">Staff</CardTitle>
+              <CardTitle className="text-sm font-medium text-gray-600">Super Admin</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-gray-600">{stats.staff}</div>
+              <div className="text-2xl font-bold text-purple-600">{stats.superAdmin}</div>
             </CardContent>
           </Card>
         </div>
@@ -255,13 +269,13 @@ export default function StaffPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge className={roleColors[member.role]} variant="outline">
+                        <Badge className={getRoleBadgeColor(member)} variant="outline">
                           <Shield className="h-3 w-3 mr-1" />
-                          {roleLabels[member.role]}
+                          {getRoleName(member)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        {user?.role === 'super_admin' || user?.role === 'manager' ? (
+                        {user?.role === 'super_admin' || (user?.customRoleId && roleMap[user.customRoleId]?.permissions.staff) ? (
                           <div className="flex gap-2 justify-end">
                             <Button 
                               variant="outline" 

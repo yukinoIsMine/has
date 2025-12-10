@@ -14,12 +14,14 @@ import {
 import { db } from '@/lib/firebase/config';
 import { Product, ProductCategory } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
+import { useStockAlerts } from './useStockAlerts';
 
 export const useInventory = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { selectedHotel } = useHotelStore();
+  const { checkAndCreateAutomatedAlerts } = useStockAlerts();
 
   const fetchProducts = () => {
     // This function is kept for backward compatibility but does nothing
@@ -139,6 +141,20 @@ export const useInventory = () => {
 
         setProducts(productsData);
         setLoading(false);
+        
+        // Check for low stock and create automated alerts
+        if (productsData.length > 0) {
+          checkAndCreateAutomatedAlerts(
+            productsData.map(p => ({
+              id: p.id,
+              name: p.name,
+              stock: p.stock,
+              lowStockThreshold: p.lowStockThreshold,
+            }))
+          ).catch(err => {
+            console.error('Error checking stock alerts:', err);
+          });
+        }
       },
       (err) => {
         const errorMessage = err instanceof Error ? err.message : 'An error occurred';

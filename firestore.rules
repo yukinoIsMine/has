@@ -24,7 +24,17 @@ service cloud.firestore {
 
     
 
-    // Get current user's document
+    // Check if user document exists
+
+    function userExists() {
+
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+    }
+
+    
+
+    // Get current user's document data
 
     function getUserData() {
 
@@ -34,51 +44,43 @@ service cloud.firestore {
 
     
 
-    // Check if user has a specific role
-
-    function hasRole(role) {
-
-      return isAuthenticated() && getUserData().role == role;
-
-    }
-
-    
-
-    // Check if user is Super Admin
+    // Check if user is Super Admin (only system role)
 
     function isSuperAdmin() {
 
-      return hasRole('super_admin');
+      return isAuthenticated() && userExists() && getUserData().role == 'super_admin';
 
     }
 
     
 
-    // Check if user is Manager
+    // Get user's custom role ID (for non-super-admin users)
 
-    function isManager() {
+    function getUserRoleId() {
 
-      return hasRole('manager');
-
-    }
-
-    
-
-    // Check if user is Reception
-
-    function isReception() {
-
-      return hasRole('reception');
+      return !userExists() ? null : getUserData().customRoleId;
 
     }
 
     
 
-    // Check if user is Staff
+    // Get custom role document
 
-    function isStaff() {
+    function getCustomRole(roleId) {
 
-      return hasRole('staff');
+      return get(/databases/$(database)/documents/roles/$(roleId)).data;
+
+    }
+
+    
+
+    // Check if user has permission for a module (simplified - detailed checks in app layer)
+
+    // For Firestore rules, we mainly check if user has a role assigned (not super_admin)
+
+    function hasAssignedRole() {
+
+      return isSuperAdmin() || getUserRoleId() != null;
 
     }
 
@@ -88,17 +90,23 @@ service cloud.firestore {
 
     function belongsToHotel(hotelId) {
 
-      return isSuperAdmin() || getUserData().hotelId == hotelId;
+      return isSuperAdmin() || (userExists() && getUserData().hotelId == hotelId);
 
     }
 
     
 
-    // Check if user can manage hotel operations (Super Admin or Manager)
+    // Check if user can manage hotel operations
+
+    // Super Admin can always manage, others need staff/settings permission via custom role
+
+    // For now, we'll check if they have a role assigned and belong to hotel
+
+    // Detailed permission checks happen in application layer
 
     function canManageHotel(hotelId) {
 
-      return isSuperAdmin() || (isManager() && getUserData().hotelId == hotelId);
+      return isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId));
 
     }
 
@@ -118,7 +126,7 @@ service cloud.firestore {
 
       
 
-      // Users can read their own document
+      // Users can read their own document (always allowed for authenticated users)
 
       allow read: if isAuthenticated() && request.auth.uid == userId;
 
@@ -130,27 +138,109 @@ service cloud.firestore {
 
       
 
-      // Managers can read all users (they filter by hotelId in the app)
+      // Users with custom roles can read users in their hotel (filtered in app)
 
-      allow read: if isAuthenticated() && isManager();
+      // Note: We check if current user has hotelId and it matches target user's hotelId
+
+      // This avoids circular dependency by checking hotelId directly instead of calling hasAssignedRole()
+
+      allow read: if isAuthenticated() && 
+
+                   userExists() && 
+
+                   getUserData().customRoleId != null &&
+
+                   getUserData().hotelId != null &&
+
+                   resource.data.hotelId != null &&
+
+                   resource.data.hotelId == getUserData().hotelId;
 
       
 
-      // Users can update their own document
+      // Users can update their own document (limited fields)
 
       allow update: if isAuthenticated() && request.auth.uid == userId;
 
       
 
-      // Super Admin and Managers can update users (for assigning hotels, changing roles)
+      // Super Admin and users with staff permission can update users (for assigning hotels, roles)
 
-      allow update: if isSuperAdmin() || isManager();
+      allow update: if isSuperAdmin() || (hasAssignedRole() && userExists() && belongsToHotel(getUserData().hotelId));
 
       
 
-      // Super Admin and Managers can delete users
+      // Super Admin and users with staff permission can delete users
 
-      allow delete: if isSuperAdmin() || isManager();
+      allow delete: if isSuperAdmin() || (hasAssignedRole() && userExists() && belongsToHotel(getUserData().hotelId));
+
+    }
+
+    
+
+    // ============================================
+
+    // ROLES COLLECTION (Custom Roles for RBAC)
+
+    // ============================================
+
+    match /roles/{roleId} {
+
+      // All authenticated users can read roles (needed for permission checks)
+
+      allow read: if isAuthenticated();
+
+      
+
+      // Only Super Admin can create roles
+
+      allow create: if isSuperAdmin();
+
+      
+
+      // Only Super Admin can update roles
+
+      allow update: if isSuperAdmin();
+
+      
+
+      // Only Super Admin can delete roles
+
+      allow delete: if isSuperAdmin();
+
+    }
+
+    
+
+    // ============================================
+
+    // AUTHORIZED EMAILS COLLECTION (Email Whitelist)
+
+    // ============================================
+
+    match /authorizedEmails/{emailId} {
+
+      // Anyone can read authorized emails (needed for registration check)
+
+      allow read: if true;
+
+      
+
+      // Only Super Admin can create authorized emails
+
+      allow create: if isSuperAdmin();
+
+      
+
+      // Only Super Admin can update authorized emails
+
+      allow update: if isSuperAdmin();
+
+      
+
+      // Only Super Admin can delete authorized emails
+
+      allow delete: if isSuperAdmin();
 
     }
 
@@ -204,17 +294,15 @@ service cloud.firestore {
 
       
 
-      // Super Admin, Manager, and Reception can create/update rooms
+      // Super Admin or users with assigned role can create/update rooms
 
       allow create, update: if isAuthenticated() && (
 
         isSuperAdmin() || 
 
-        isManager() || 
+        (hasAssignedRole() && belongsToHotel(hotelId))
 
-        isReception()
-
-      ) && belongsToHotel(hotelId);
+      );
 
       
 
@@ -240,17 +328,15 @@ service cloud.firestore {
 
       
 
-      // Super Admin, Manager, Reception can create/update bookings
+      // Super Admin or users with assigned role can create/update bookings
 
       allow create, update: if isAuthenticated() && (
 
         isSuperAdmin() || 
 
-        isManager() || 
+        (hasAssignedRole() && belongsToHotel(hotelId))
 
-        isReception()
-
-      ) && belongsToHotel(hotelId);
+      );
 
       
 
@@ -276,17 +362,15 @@ service cloud.firestore {
 
       
 
-      // Super Admin, Manager, Reception can create transactions
+      // Super Admin or users with assigned role can create transactions
 
       allow create: if isAuthenticated() && (
 
         isSuperAdmin() || 
 
-        isManager() || 
+        (hasAssignedRole() && belongsToHotel(hotelId))
 
-        isReception()
-
-      ) && belongsToHotel(hotelId);
+      );
 
       
 
@@ -346,17 +430,15 @@ service cloud.firestore {
 
       
 
-      // Super Admin, Manager, Reception can update orders (status changes)
+      // Super Admin or users with assigned role can update orders (status changes)
 
       allow update: if isAuthenticated() && (
 
         isSuperAdmin() || 
 
-        isManager() || 
+        (hasAssignedRole() && belongsToHotel(hotelId))
 
-        isReception()
-
-      ) && belongsToHotel(hotelId);
+      );
 
       
 
@@ -535,6 +617,678 @@ service cloud.firestore {
       
 
       // Only managers can delete inspections
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // PROCUREMENT SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Stock Alerts
+
+    match /hotels/{hotelId}/procurement_stockAlerts/{alertId} {
+
+      // Super Admin and Manager can read stock alerts
+
+      allow read: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can create/update alerts
+
+      allow create, update: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Only Super Admin and Manager can delete alerts
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Purchase Requisitions (PR)
+
+    match /hotels/{hotelId}/procurement_requisitions/{prId} {
+
+      // Super Admin and Manager can read requisitions
+
+      allow read: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can create requisitions (Department heads)
+
+      allow create: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can update requisitions
+
+      // Approval/rejection requires manager or super_admin
+
+      allow update: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Only Super Admin and Manager can delete requisitions
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Quotation Requests (QR)
+
+    match /hotels/{hotelId}/procurement_quotations/{qrId} {
+
+      // Super Admin and Manager can read quotation requests
+
+      allow read: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can create/update quotation requests
+
+      allow create, update: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Only Super Admin and Manager can delete quotation requests
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Vendor Quotations (subcollection under quotations)
+
+    match /hotels/{hotelId}/procurement_quotations/{qrId}/vendorQuotes/{quoteId} {
+
+      // Super Admin and Manager can read vendor quotations
+
+      allow read: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can create/update vendor quotations
+
+      allow create, update: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Only Super Admin and Manager can delete vendor quotations
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Purchase Orders (PO)
+
+    match /hotels/{hotelId}/procurement_purchaseOrders/{poId} {
+
+      // Super Admin and Manager can read purchase orders
+
+      allow read: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can create purchase orders
+
+      allow create: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can update purchase orders
+
+      // Approval/signing requires manager or super_admin
+
+      allow update: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Only Super Admin and Manager can delete purchase orders
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Goods Receipt Notes (GRN)
+
+    match /hotels/{hotelId}/procurement_goodsReceipts/{grnId} {
+
+      // Super Admin and Manager can read GRNs
+
+      allow read: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin, Manager, and Staff can create GRNs (receiving staff)
+
+      allow create: if isAuthenticated() && belongsToHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can update GRNs
+
+      // Quality inspection can be done by department heads (managers)
+
+      allow update: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Only Super Admin and Manager can delete GRNs
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Vendor Invoices
+
+    match /hotels/{hotelId}/procurement_vendorInvoices/{invoiceId} {
+
+      // Super Admin and Manager can read invoices
+
+      allow read: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can create/update invoices
+
+      allow create, update: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Only Super Admin and Manager can delete invoices
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Three-Way Matches
+
+    match /hotels/{hotelId}/procurement_threeWayMatches/{matchId} {
+
+      // Super Admin and Manager can read three-way matches
+
+      allow read: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Super Admin and Manager can create/update three-way matches
+
+      // Payment approval requires manager or super_admin
+
+      allow create, update: if isAuthenticated() && canManageHotel(hotelId);
+
+    
+
+      // Only Super Admin and Manager can delete three-way matches
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // FITNESS CENTER SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Fitness Equipment
+
+    match /hotels/{hotelId}/fitnessEquipment/{equipmentId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin, Manager, Reception can create/update equipment
+
+      allow create, update: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        isManager() || 
+
+        isReception()
+
+      ) && belongsToHotel(hotelId);
+
+      
+
+      // Only Super Admin and Manager can delete equipment
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Fitness Access
+
+    match /hotels/{hotelId}/fitnessAccess/{accessId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin or users with assigned role can create/update access records
+
+      allow create, update: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        (hasAssignedRole() && belongsToHotel(hotelId))
+
+      );
+
+      
+
+      // Only Super Admin and Manager can delete access records
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // SWIMMING POOL SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Pools
+
+    match /hotels/{hotelId}/pools/{poolId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin or users with assigned role can create/update pools
+
+      allow create, update: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        (hasAssignedRole() && belongsToHotel(hotelId))
+
+      );
+
+      
+
+      // Only Super Admin and Manager can delete pools
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Pool Access
+
+    match /hotels/{hotelId}/poolAccess/{accessId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin or users with assigned role can create/update access records
+
+      allow create, update: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        (hasAssignedRole() && belongsToHotel(hotelId))
+
+      );
+
+      
+
+      // Only Super Admin and Manager can delete access records
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Pool Maintenance
+
+    match /hotels/{hotelId}/poolMaintenance/{maintenanceId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin or users with assigned role can create maintenance records
+
+      allow create: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        (hasAssignedRole() && belongsToHotel(hotelId))
+
+      );
+
+      
+
+      // Only Super Admin and Manager can delete maintenance records
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // RESTAURANT SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Restaurant Tables
+
+    match /hotels/{hotelId}/restaurantTables/{tableId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin or users with assigned role can create/update tables
+
+      allow create, update: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        (hasAssignedRole() && belongsToHotel(hotelId))
+
+      );
+
+      
+
+      // Only Super Admin and Manager can delete tables
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Restaurant Reservations
+
+    match /hotels/{hotelId}/restaurantReservations/{reservationId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin or users with assigned role can create/update reservations
+
+      allow create, update: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        (hasAssignedRole() && belongsToHotel(hotelId))
+
+      );
+
+      
+
+      // Only Super Admin and Manager can delete reservations
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // ROOM SERVICE SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Room Service Menu
+
+    match /hotels/{hotelId}/roomServiceMenu/{menuItemId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Room Service Orders
+
+    match /hotels/{hotelId}/roomServiceOrders/{orderId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // SPA & WELLNESS SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Spa Treatments
+
+    match /hotels/{hotelId}/spaTreatments/{treatmentId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Spa Appointments
+
+    match /hotels/{hotelId}/spaAppointments/{appointmentId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // LAUNDRY SERVICE SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Laundry Services
+
+    match /hotels/{hotelId}/laundryServices/{serviceId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // EVENTS & MEETINGS SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Venues
+
+    match /hotels/{hotelId}/venues/{venueId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Event Bookings
+
+    match /hotels/{hotelId}/eventBookings/{bookingId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // CONCIERGE SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Concierge Requests
+
+    match /hotels/{hotelId}/conciergeRequests/{requestId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // PARKING SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Parking Spaces
+
+    match /hotels/{hotelId}/parkingSpaces/{spaceId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Parking Records
+
+    match /hotels/{hotelId}/parkingRecords/{recordId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
+    // BUSINESS CENTER SUBCOLLECTIONS
+
+    // ============================================
+
+    
+
+    // Business Center Usage
+
+    match /hotels/{hotelId}/businessCenterUsage/{usageId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
 
       allow delete: if isAuthenticated() && canManageHotel(hotelId);
 
