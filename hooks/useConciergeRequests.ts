@@ -15,12 +15,14 @@ import {
 import { db } from '@/lib/firebase/config';
 import { ConciergeRequest, ConciergeRequestStatus } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
+import { useBookings } from './useBookings';
 
 export const useConciergeRequests = () => {
   const [requests, setRequests] = useState<ConciergeRequest[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { selectedHotel } = useHotelStore();
+  const { getBookingById, updateBooking } = useBookings();
 
   const getRequestById = async (id: string): Promise<ConciergeRequest | null> => {
     if (!selectedHotel) return null;
@@ -66,9 +68,56 @@ export const useConciergeRequests = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
+      // Get the current request to check status and payment method
+      const currentRequest = await getRequestById(id);
+      if (!currentRequest) {
+        throw new Error('Request not found');
+      }
+
       const { hotelId: _hotelId, ...rest } = data;
       const updateData: Record<string, unknown> = { ...rest, updatedAt: serverTimestamp() };
-      if (data.completedAt !== undefined) updateData.completedAt = data.completedAt ? Timestamp.fromDate(data.completedAt) : null;
+      
+      if (data.completedAt !== undefined) {
+        updateData.completedAt = data.completedAt ? Timestamp.fromDate(data.completedAt) : null;
+      }
+
+      // Handle status change to 'completed'
+      const isCompleting = data.status === 'completed' && currentRequest.status !== 'completed';
+      const wasAlreadyCompleted = currentRequest.status === 'completed';
+
+      if (isCompleting && !wasAlreadyCompleted) {
+        // Set completedAt timestamp if not already set
+        if (!currentRequest.completedAt) {
+          updateData.completedAt = serverTimestamp();
+        }
+
+        // Handle payment and booking updates
+        const paymentMethod = data.paymentMethod || currentRequest.paymentMethod;
+        const actualCost = data.actualCost !== undefined ? data.actualCost : currentRequest.actualCost;
+        const total = actualCost || currentRequest.total || 0;
+
+        // If payment method is charge_to_room and bookingId exists, update booking balance
+        if (paymentMethod === 'charge_to_room' && currentRequest.bookingId) {
+          const booking = await getBookingById(currentRequest.bookingId);
+          if (booking) {
+            await updateBooking(currentRequest.bookingId, {
+              balance: (booking.balance || 0) + total,
+              totalAmount: (booking.totalAmount || 0) + total,
+            });
+          }
+        }
+
+        // If payment method is cash or card, mark as paid if not already paid
+        if ((paymentMethod === 'cash' || paymentMethod === 'card') && !currentRequest.paid) {
+          updateData.paid = true;
+        }
+
+        // Set total from actualCost if provided
+        if (actualCost !== undefined) {
+          updateData.total = actualCost;
+        }
+      }
+
       await updateDoc(doc(db, 'hotels', selectedHotel.id, 'conciergeRequests', id), updateData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');

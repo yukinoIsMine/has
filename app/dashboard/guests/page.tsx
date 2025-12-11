@@ -56,7 +56,9 @@ export default function GuestsPage() {
     filteredBookings.forEach(booking => {
       const idNumber = booking.guestDetails.idNumber;
       
-      // Calculate F&B charges for this booking
+      // Calculate F&B charges for this booking (regular orders)
+      // Note: Room service charges are already included in booking.totalAmount when delivered,
+      // so we only need to add F&B charges (regular orders) which are not in totalAmount
       const fbCharges = orders
         .filter(order => 
           order.bookingId === booking.id && 
@@ -64,18 +66,21 @@ export default function GuestsPage() {
         )
         .reduce((sum, order) => sum + order.total, 0);
       
+      // Room service charges are already included in booking.totalAmount when delivered,
+      // so we don't need to add them separately here
+      
       if (!guestMap.has(idNumber)) {
         guestMap.set(idNumber, {
           ...booking.guestDetails,
           totalBookings: 1,
-          totalSpent: booking.totalAmount + fbCharges, // Room charges + F&B charges
+          totalSpent: booking.totalAmount + fbCharges, // Room charges + Room service (already in totalAmount) + F&B charges
           lastVisit: booking.checkOut,
           status: booking.status,
         });
       } else {
         const existing = guestMap.get(idNumber);
         existing.totalBookings += 1;
-        existing.totalSpent += booking.totalAmount + fbCharges; // Room charges + F&B charges
+        existing.totalSpent += booking.totalAmount + fbCharges; // Room charges + Room service (already in totalAmount) + F&B charges
         if (booking.checkOut > existing.lastVisit) {
           existing.lastVisit = booking.checkOut;
           existing.status = booking.status;

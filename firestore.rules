@@ -348,6 +348,38 @@ service cloud.firestore {
 
     
 
+    // BOOKING TRANSACTIONS SUBCOLLECTION (under bookings)
+
+    // ============================================
+
+    match /hotels/{hotelId}/bookings/{bookingId}/transactions/{transactionId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin or users with assigned role can create transactions
+
+      allow create: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        (hasAssignedRole() && belongsToHotel(hotelId))
+
+      );
+
+      
+
+      // Only Super Admin and Manager can update/delete transactions
+
+      allow update, delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
     // ============================================
 
     // TRANSACTIONS SUBCOLLECTION (Financial records)

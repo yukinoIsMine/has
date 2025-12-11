@@ -16,7 +16,11 @@ import {
 } from 'lucide-react';
 import { useBookings } from '@/hooks/useBookings';
 import { useOrders } from '@/hooks/useOrders';
+import { useRoomServiceOrders } from '@/hooks/useRoomServiceOrders';
+import { useEventBookings } from '@/hooks/useEventBookings';
 import { useExpenses } from '@/hooks/useExpenses';
+import { useMiniBarConsumption } from '@/hooks/useMiniBarConsumption';
+import { useConciergeRequests } from '@/hooks/useConciergeRequests';
 import { formatCurrency } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -36,22 +40,47 @@ import {
 export default function ReportsPage() {
   const { bookings } = useBookings();
   const { orders } = useOrders();
+  const { orders: roomServiceOrders } = useRoomServiceOrders();
+  const { bookings: eventBookings } = useEventBookings();
   const { expenses } = useExpenses();
+  const { consumptions } = useMiniBarConsumption();
+  const { requests: conciergeRequests } = useConciergeRequests();
   
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
   // Filter data by date range
+  // Note: For revenue recognition, we filter by:
+  // - Room revenue: updatedAt date for checked_out bookings (when checkout actually happened), checkOut date for others
+  // - F&B/Mini-bar charged to booking: booking's updatedAt date if checked_out, otherwise checkOut date
+  // - Separate charges: createdAt date
   const filteredData = useMemo(() => {
     const start = startDate ? new Date(startDate) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     const end = endDate ? new Date(endDate) : new Date();
+    // Set end date to end of day for inclusive filtering
+    end.setHours(23, 59, 59, 999);
+
+    // Create booking lookup map for efficient status and date checking
+    const bookingMap = new Map(bookings.map(b => [b.id, b]));
 
     return {
       bookings: bookings.filter(b => {
-        const date = b.checkIn;
+        // For room revenue, use updatedAt if checked_out (actual checkout date), otherwise use checkOut date
+        const date = b.status === 'checked_out' ? b.updatedAt : b.checkOut;
         return date >= start && date <= end;
       }),
       orders: orders.filter(o => {
+        // For orders charged to booking, use booking's updatedAt if checked_out, otherwise checkOut date
+        // For separate charges, filter by createdAt date
+        if (o.bookingId) {
+          const booking = bookingMap.get(o.bookingId);
+          if (booking) {
+            // Use updatedAt if booking is checked_out (when revenue is actually recognized), otherwise use checkOut date
+            const date = booking.status === 'checked_out' ? booking.updatedAt : booking.checkOut;
+            return date >= start && date <= end;
+          }
+        }
+        // Separate charge - filter by creation date
         const date = o.createdAt;
         return date >= start && date <= end;
       }),
@@ -59,21 +88,181 @@ export default function ReportsPage() {
         const date = e.date;
         return date >= start && date <= end;
       }),
+      consumptions: consumptions.filter(c => {
+        // For consumptions charged to booking, use booking's updatedAt if checked_out, otherwise checkOut date
+        // For separate charges, filter by createdAt date
+        if (c.bookingId) {
+          const booking = bookingMap.get(c.bookingId);
+          if (booking) {
+            // Use updatedAt if booking is checked_out (when revenue is actually recognized), otherwise use checkOut date
+            const date = booking.status === 'checked_out' ? booking.updatedAt : booking.checkOut;
+            return date >= start && date <= end;
+          }
+        }
+        // Separate charge - filter by creation date
+        const date = c.createdAt;
+        return date >= start && date <= end;
+      }),
+      roomServiceOrders: roomServiceOrders.filter(o => {
+        // For room service orders charged to booking with charge_to_room, use booking's updatedAt if checked_out, otherwise checkOut date
+        // For cash/card payments, filter by deliveredAt date (when revenue is recognized)
+        // For separate charges, filter by createdAt date
+        if (o.bookingId && o.paymentMethod === 'charge_to_room') {
+          const booking = bookingMap.get(o.bookingId);
+          if (booking) {
+            // Use updatedAt if booking is checked_out (when revenue is actually recognized), otherwise use checkOut date
+            const date = booking.status === 'checked_out' ? booking.updatedAt : booking.checkOut;
+            return date >= start && date <= end;
+          }
+        }
+        // Cash or card payment - filter by deliveredAt date if delivered
+        if (o.paymentMethod === 'cash' || o.paymentMethod === 'card') {
+          if (o.status === 'delivered' && o.deliveredAt) {
+            return o.deliveredAt >= start && o.deliveredAt <= end;
+          }
+          return false; // Don't count if not delivered
+        }
+        // Separate charge (no bookingId) - filter by deliveredAt if delivered, otherwise createdAt
+        if (o.status === 'delivered' && o.deliveredAt) {
+          return o.deliveredAt >= start && o.deliveredAt <= end;
+        }
+        // Not delivered yet - filter by creation date
+        const date = o.createdAt;
+        return date >= start && date <= end;
+      }),
+      eventBookings: eventBookings.filter(b => {
+        // For event bookings, filter by eventDate (when the event happens)
+        // Revenue is recognized when status is 'confirmed' or 'completed'
+        const date = b.eventDate;
+        return date >= start && date <= end;
+      }),
+      conciergeRequests: conciergeRequests.filter(r => {
+        // For concierge requests, filter by completedAt date (when revenue is recognized)
+        // If not completed yet, filter by createdAt
+        if (r.status === 'completed' && r.completedAt) {
+          const date = r.completedAt;
+          return date >= start && date <= end;
+        }
+        // Not completed - filter by creation date
+        const date = r.createdAt;
+        return date >= start && date <= end;
+      }),
     };
-  }, [bookings, orders, expenses, startDate, endDate]);
+  }, [bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, startDate, endDate]);
 
-  // Calculate revenue (only confirmed bookings and completed orders)
+  // Calculate revenue with proper recognition logic
+  // Create booking lookup map for efficient status checking
+  const bookingMap = useMemo(() => 
+    new Map(bookings.map(b => [b.id, b])), 
+    [bookings]
+  );
+
+  // Room revenue: Only count checked_out bookings (revenue recognized at checkout)
   const roomRevenue = filteredData.bookings
-    .filter(b => b.status === 'checked_in' || b.status === 'checked_out')
+    .filter(b => b.status === 'checked_out')
     .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
   
-  // F&B revenue (all orders except cancelled)
+  // F&B revenue: 
+  // - Orders WITH bookingId: Only count if booking is checked_out
+  // - Orders WITHOUT bookingId: Count immediately (separate charges)
   // Handle both old (totalAmount) and new (total) field names for backwards compatibility
   const fbRevenue = filteredData.orders
     .filter(o => o.status !== 'cancelled')
-    .reduce((sum, o) => sum + (Number(o.total || (o as any).totalAmount) || 0), 0);
+    .reduce((sum, o) => {
+      const orderTotal = Number(o.total || (o as any).totalAmount) || 0;
+      
+      // If order is charged to a booking, only count if booking is checked_out
+      if (o.bookingId) {
+        const booking = bookingMap.get(o.bookingId);
+        if (booking && booking.status === 'checked_out') {
+          return sum + orderTotal;
+        }
+        // If booking not found or not checked_out, don't count
+        return sum;
+      }
+      
+      // Separate charge (no bookingId) - count immediately
+      return sum + orderTotal;
+    }, 0);
 
-  const totalRevenue = roomRevenue + fbRevenue;
+  // Mini-bar revenue:
+  // - Consumptions WITH bookingId: DON'T count (already included in booking.totalAmount which is counted in room revenue)
+  // - Consumptions WITHOUT bookingId: Count immediately (separate charges)
+  const miniBarRevenue = filteredData.consumptions.reduce((sum, c) => {
+    const consumptionTotal = Number(c.totalAmount) || 0;
+    
+    // If consumption is charged to a booking, don't count it here
+    // It's already included in booking.totalAmount (counted in room revenue)
+    if (c.bookingId) {
+      return sum; // Skip - already counted in room revenue via booking.totalAmount
+    }
+    
+    // Separate charge (no bookingId) - count immediately
+    return sum + consumptionTotal;
+  }, 0);
+
+  // Room service revenue:
+  // - Orders WITH bookingId and paymentMethod === 'charge_to_room': DON'T count (already included in booking.totalAmount which is counted in room revenue)
+  // - Orders WITH paymentMethod === 'cash' or 'card': Count immediately if status === 'delivered'
+  // - Orders WITHOUT bookingId: Count immediately if status === 'delivered'
+  const roomServiceRevenue = filteredData.roomServiceOrders
+    .filter(o => o.status !== 'cancelled')
+    .reduce((sum, o) => {
+      const orderTotal = Number(o.total) || 0;
+      
+      // If order is charged to a booking with charge_to_room, don't count it here
+      // It's already included in booking.totalAmount (counted in room revenue)
+      if (o.bookingId && o.paymentMethod === 'charge_to_room') {
+        return sum; // Skip - already counted in room revenue via booking.totalAmount
+      }
+      
+      // Cash or card payment - count immediately if delivered
+      if (o.paymentMethod === 'cash' || o.paymentMethod === 'card') {
+        if (o.status === 'delivered') {
+          return sum + orderTotal;
+        }
+        return sum;
+      }
+      
+      // Separate charge (no bookingId) - count immediately if delivered
+      if (!o.bookingId && o.status === 'delivered') {
+        return sum + orderTotal;
+      }
+      
+      return sum;
+    }, 0);
+
+  // Event bookings revenue:
+  // - Count bookings with status 'confirmed' or 'completed' (revenue recognized when confirmed)
+  // - Don't count 'inquiry', 'cancelled', or 'in_progress' (in_progress is during the event, revenue already recognized)
+  const eventRevenue = filteredData.eventBookings
+    .filter(b => b.status === 'confirmed' || b.status === 'completed')
+    .reduce((sum, b) => sum + (Number(b.totalCost) || 0), 0);
+
+  // Concierge revenue:
+  // - Requests with status === 'completed'
+  // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
+  // - If paymentMethod === 'cash' or 'card': Count if paid === true
+  // - If no bookingId: Count if paid === true
+  const conciergeRevenue = filteredData.conciergeRequests
+    .filter(r => r.status === 'completed')
+    .reduce((sum, r) => {
+      const total = Number(r.total || r.actualCost) || 0;
+      
+      // Skip if charged to room with bookingId (already counted in room revenue)
+      if (r.paymentMethod === 'charge_to_room' && r.bookingId) {
+        return sum;
+      }
+      
+      // Count if paid (cash/card) or no bookingId
+      if (r.paid || !r.bookingId) {
+        return sum + total;
+      }
+      
+      return sum;
+    }, 0);
+
+  const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue;
 
   // Calculate expenses
   const totalExpenses = filteredData.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -93,6 +282,10 @@ export default function ReportsPage() {
         ['REVENUE'],
         ['Room Revenue', Math.round(roomRevenue).toLocaleString('en-US')],
         ['F&B Revenue', Math.round(fbRevenue).toLocaleString('en-US')],
+        ['Room Service Revenue', Math.round(roomServiceRevenue).toLocaleString('en-US')],
+        ['Event Revenue', Math.round(eventRevenue).toLocaleString('en-US')],
+        ['Mini-bar Revenue', Math.round(miniBarRevenue).toLocaleString('en-US')],
+        ['Concierge Revenue', Math.round(conciergeRevenue).toLocaleString('en-US')],
         ['Total Revenue', Math.round(totalRevenue).toLocaleString('en-US')],
         [],
         ['EXPENSES'],
@@ -195,6 +388,10 @@ export default function ReportsPage() {
   const revenueExpenseData = [
     { name: 'Room Revenue', value: roomRevenue, fill: '#10b981' },
     { name: 'F&B Revenue', value: fbRevenue, fill: '#3b82f6' },
+    { name: 'Room Service Revenue', value: roomServiceRevenue, fill: '#f59e0b' },
+    { name: 'Event Revenue', value: eventRevenue, fill: '#ec4899' },
+    { name: 'Mini-bar Revenue', value: miniBarRevenue, fill: '#8b5cf6' },
+    { name: 'Concierge Revenue', value: conciergeRevenue, fill: '#06b6d4' },
     { name: 'Expenses', value: totalExpenses, fill: '#ef4444' },
   ];
 
@@ -282,7 +479,7 @@ export default function ReportsPage() {
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)}
+                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)} | Room Service: {formatCurrency(roomServiceRevenue)} | Events: {formatCurrency(eventRevenue)} | Mini-bar: {formatCurrency(miniBarRevenue)} | Concierge: {formatCurrency(conciergeRevenue)}
               </p>
             </CardContent>
           </Card>
@@ -400,6 +597,22 @@ export default function ReportsPage() {
                   <div className="flex justify-between">
                     <span>F&B Revenue</span>
                     <span className="font-medium">{formatCurrency(fbRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Room Service Revenue</span>
+                    <span className="font-medium">{formatCurrency(roomServiceRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Event Revenue</span>
+                    <span className="font-medium">{formatCurrency(eventRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Mini-bar Revenue</span>
+                    <span className="font-medium">{formatCurrency(miniBarRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Concierge Revenue</span>
+                    <span className="font-medium">{formatCurrency(conciergeRevenue)}</span>
                   </div>
                   <div className="flex justify-between border-t pt-2 font-bold">
                     <span>Total Revenue</span>

@@ -15,12 +15,14 @@ import {
 import { db } from '@/lib/firebase/config';
 import { RoomServiceOrder, RoomServiceOrderStatus } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
+import { useBookings } from './useBookings';
 
 export const useRoomServiceOrders = () => {
   const [orders, setOrders] = useState<RoomServiceOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { selectedHotel } = useHotelStore();
+  const { updateBooking, getBookingById } = useBookings();
 
   const getOrderById = async (id: string): Promise<RoomServiceOrder | null> => {
     if (!selectedHotel) return null;
@@ -105,8 +107,63 @@ export const useRoomServiceOrders = () => {
     }
   };
 
-  const updateOrderStatus = async (id: string, status: RoomServiceOrderStatus) => {
-    return updateOrder(id, { status });
+  const updateOrderStatus = async (id: string, status: RoomServiceOrderStatus, deliveredBy?: string) => {
+    if (!selectedHotel) {
+      throw new Error('No hotel selected');
+    }
+
+    setError(null);
+    try {
+      // Get the current order to check payment method and bookingId
+      const currentOrder = await getOrderById(id);
+      if (!currentOrder) {
+        throw new Error('Order not found');
+      }
+
+      const updateData: Record<string, unknown> = {
+        status,
+        updatedAt: serverTimestamp(),
+      };
+
+      // If status is being changed to "delivered"
+      if (status === 'delivered') {
+        // Check if order was already delivered (to prevent double-counting)
+        const wasAlreadyDelivered = currentOrder.deliveredAt !== undefined && currentOrder.deliveredAt !== null;
+        
+        // Set deliveredAt timestamp (only if not already set)
+        if (!wasAlreadyDelivered) {
+          updateData.deliveredAt = serverTimestamp();
+        }
+        
+        // Set deliveredBy if provided (only if not already set)
+        if (deliveredBy && !currentOrder.deliveredBy) {
+          updateData.deliveredBy = deliveredBy;
+        }
+
+        // If payment method is charge_to_room and bookingId exists, update booking balance
+        // Only update if order was NOT already delivered (to prevent double-counting)
+        if (currentOrder.paymentMethod === 'charge_to_room' && currentOrder.bookingId && !wasAlreadyDelivered) {
+          const booking = await getBookingById(currentOrder.bookingId);
+          if (booking) {
+            await updateBooking(currentOrder.bookingId, {
+              balance: (booking.balance || 0) + currentOrder.total,
+              totalAmount: (booking.totalAmount || 0) + currentOrder.total,
+            });
+          }
+        }
+
+        // If payment method is cash or card, mark as paid (only if not already paid)
+        if ((currentOrder.paymentMethod === 'cash' || currentOrder.paymentMethod === 'card') && !currentOrder.paid) {
+          updateData.paid = true;
+        }
+      }
+
+      await updateDoc(doc(db, 'hotels', selectedHotel.id, 'roomServiceOrders', id), updateData);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An error occurred';
+      setError(errorMessage);
+      throw err;
+    }
   };
 
   const deleteOrder = async (id: string) => {

@@ -10,10 +10,11 @@ import {
   serverTimestamp,
   orderBy,
   where,
-  runTransaction
+  runTransaction,
+  Timestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { MaintenanceLog, MaintenanceLogStatus } from '@/types';
+import { MaintenanceLog, MaintenanceLogStatus, MaintenanceIssueType } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
 
 export const useMaintenance = () => {
@@ -96,8 +97,33 @@ export const useMaintenance = () => {
           if (resolutionNotes) {
             updateData.resolutionNotes = resolutionNotes;
           }
-          if (actualCost !== undefined) {
+          if (actualCost !== undefined && actualCost > 0) {
             updateData.actualCost = actualCost;
+
+            // Automatically create an expense entry for the maintenance cost
+            const issueTypeLabels: Record<MaintenanceIssueType, string> = {
+              plumbing: 'Plumbing',
+              electrical: 'Electrical',
+              hvac: 'HVAC',
+              furniture: 'Furniture',
+              appliance: 'Appliance',
+              other: 'Other',
+            };
+
+            const expenseDescription = `Room ${logData.roomNumber} - ${issueTypeLabels[logData.issueType]}: ${logData.description}`;
+            const completionDate = new Date(); // Use current date as completion date
+            
+            const expenseRef = doc(collection(db, 'hotels', selectedHotel.id, 'expenses'));
+            transaction.set(expenseRef, {
+              category: 'maintenance',
+              amount: actualCost,
+              description: expenseDescription,
+              date: Timestamp.fromDate(completionDate), // Use completion date for the expense
+              createdBy: logData.assignedTo || logData.reportedBy || '', // Use assigned staff or reporter
+              notes: resolutionNotes || undefined,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
           }
 
           // Update room maintenance status back to ok

@@ -15,7 +15,7 @@ import { Label } from '@/components/ui/label';
 import { Room, RoomAmenity, AmenityType, AmenityCondition } from '@/types';
 import { useRooms } from '@/hooks/useRooms';
 import { toast } from 'sonner';
-import { Loader2, Plus, Minus } from 'lucide-react';
+import { Loader2, Plus, Minus, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   Select,
@@ -31,12 +31,17 @@ interface AmenitiesDialogProps {
   room: Room | null;
 }
 
-const amenityTypeLabels: Record<AmenityType, string> = {
+const amenityTypeLabels: Record<string, string> = {
   towels: 'Towels',
   bed_linens: 'Bed Linens',
   toiletries: 'Toiletries',
   pillows: 'Pillows',
   blankets: 'Blankets',
+};
+
+// Helper function to get display name for amenity
+const getAmenityDisplayName = (amenityType: string): string => {
+  return amenityTypeLabels[amenityType] || amenityType;
 };
 
 const conditionColors: Record<AmenityCondition, string> = {
@@ -57,6 +62,9 @@ export function AmenitiesDialog({ open, onOpenChange, room }: AmenitiesDialogPro
   const { updateAmenities } = useRooms();
   const [loading, setLoading] = useState(false);
   const [amenities, setAmenities] = useState<RoomAmenity[]>([]);
+  const [newAmenityName, setNewAmenityName] = useState('');
+  const [newAmenityQuantity, setNewAmenityQuantity] = useState(1);
+  const [newAmenityCondition, setNewAmenityCondition] = useState<AmenityCondition>('good');
 
   useEffect(() => {
     if (room) {
@@ -70,7 +78,7 @@ export function AmenitiesDialog({ open, onOpenChange, room }: AmenitiesDialogPro
   }, [room]);
 
   const updateAmenity = (
-    amenityType: AmenityType,
+    amenityType: string,
     field: 'quantity' | 'condition',
     value: number | AmenityCondition
   ) => {
@@ -83,7 +91,7 @@ export function AmenitiesDialog({ open, onOpenChange, room }: AmenitiesDialogPro
     );
   };
 
-  const adjustQuantity = (amenityType: AmenityType, delta: number) => {
+  const adjustQuantity = (amenityType: string, delta: number) => {
     setAmenities(prev =>
       prev.map(amenity =>
         amenity.amenityType === amenityType
@@ -91,6 +99,47 @@ export function AmenitiesDialog({ open, onOpenChange, room }: AmenitiesDialogPro
           : amenity
       )
     );
+  };
+
+  const addAmenity = () => {
+    const trimmedName = newAmenityName.trim();
+    
+    // Validation
+    if (!trimmedName) {
+      toast.error('Please enter an amenity name');
+      return;
+    }
+
+    // Check for duplicates (case-insensitive)
+    const isDuplicate = amenities.some(
+      a => a.amenityType.toLowerCase() === trimmedName.toLowerCase()
+    );
+    
+    if (isDuplicate) {
+      toast.error('An amenity with this name already exists');
+      return;
+    }
+
+    // Add new amenity
+    const newAmenity: RoomAmenity = {
+      amenityType: trimmedName,
+      quantity: newAmenityQuantity,
+      condition: newAmenityCondition,
+    };
+
+    setAmenities(prev => [...prev, newAmenity]);
+    
+    // Reset form
+    setNewAmenityName('');
+    setNewAmenityQuantity(1);
+    setNewAmenityCondition('good');
+    
+    toast.success('Amenity added successfully');
+  };
+
+  const removeAmenity = (amenityType: string) => {
+    setAmenities(prev => prev.filter(a => a.amenityType !== amenityType));
+    toast.success('Amenity removed');
   };
 
   const handleSave = async () => {
@@ -133,23 +182,97 @@ export function AmenitiesDialog({ open, onOpenChange, room }: AmenitiesDialogPro
         )}
 
         <div className="flex-1 overflow-y-auto min-h-0 px-6">
+          {/* Add Amenity Form */}
+          <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 mb-4 bg-gray-50">
+            <h3 className="font-semibold text-sm text-gray-700 mb-3">Add New Amenity</h3>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              <div className="md:col-span-2">
+                <Label htmlFor="amenity-name">Amenity Name</Label>
+                <Input
+                  id="amenity-name"
+                  placeholder="e.g., Coffee Maker, Iron, Hair Dryer"
+                  value={newAmenityName}
+                  onChange={(e) => setNewAmenityName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addAmenity();
+                    }
+                  }}
+                />
+              </div>
+              <div>
+                <Label htmlFor="amenity-quantity">Quantity</Label>
+                <Input
+                  id="amenity-quantity"
+                  type="number"
+                  min="0"
+                  value={newAmenityQuantity}
+                  onChange={(e) => setNewAmenityQuantity(parseInt(e.target.value) || 0)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="amenity-condition">Condition</Label>
+                <Select
+                  value={newAmenityCondition}
+                  onValueChange={(value) => setNewAmenityCondition(value as AmenityCondition)}
+                >
+                  <SelectTrigger id="amenity-condition">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="good">Good</SelectItem>
+                    <SelectItem value="worn">Worn</SelectItem>
+                    <SelectItem value="needs_replacement">Needs Replacement</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <Button
+              onClick={addAmenity}
+              className="mt-3 w-full md:w-auto"
+              size="sm"
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Add Amenity
+            </Button>
+          </div>
+
+          {/* Amenities List */}
           <div className="space-y-4 pb-4">
-            {amenities.map((amenity) => (
-              <div
-                key={amenity.amenityType}
-                className="border rounded-lg p-4 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <h4 className="font-semibold text-lg">
-                    {amenityTypeLabels[amenity.amenityType]}
-                  </h4>
-                  <Badge
-                    className={conditionColors[amenity.condition]}
-                    variant="outline"
-                  >
-                    {amenity.condition.replace('_', ' ')}
-                  </Badge>
-                </div>
+            {amenities.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <p>No amenities added yet. Add your first amenity above.</p>
+              </div>
+            ) : (
+              amenities.map((amenity) => (
+                <div
+                  key={amenity.amenityType}
+                  className="border rounded-lg p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <h4 className="font-semibold text-lg">
+                      {getAmenityDisplayName(amenity.amenityType)}
+                    </h4>
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        className={conditionColors[amenity.condition]}
+                        variant="outline"
+                      >
+                        {amenity.condition.replace('_', ' ')}
+                      </Badge>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => removeAmenity(amenity.amenityType)}
+                        className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        title="Remove amenity"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   {/* Quantity Control */}
@@ -233,7 +356,8 @@ export function AmenitiesDialog({ open, onOpenChange, room }: AmenitiesDialogPro
                   </div>
                 )}
               </div>
-            ))}
+            ))
+            )}
           </div>
         </div>
 

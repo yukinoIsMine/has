@@ -67,8 +67,9 @@ export const useMiniBar = (roomId?: string) => {
         // Update or add items to mini-bar
         const updatedMiniBar = [...currentMiniBar];
         
+        // FIRST: Read all inventory documents (all reads must happen before writes)
+        const inventoryDataMap = new Map();
         for (const item of items) {
-          // Check inventory stock
           const inventoryRef = doc(db, 'hotels', selectedHotel.id, 'inventory', item.productId);
           const inventoryDoc = await transaction.get(inventoryRef);
           
@@ -81,6 +82,15 @@ export const useMiniBar = (roomId?: string) => {
             throw new Error(`Insufficient stock for ${item.productName}. Available: ${inventoryData.stock}`);
           }
 
+          inventoryDataMap.set(item.productId, {
+            item,
+            inventoryRef,
+            inventoryData,
+          });
+        }
+
+        // THEN: Perform all writes (inventory updates and room update)
+        for (const { item, inventoryRef, inventoryData } of inventoryDataMap.values()) {
           // Deduct from inventory
           transaction.update(inventoryRef, {
             stock: inventoryData.stock - item.quantity,
@@ -130,6 +140,7 @@ export const useMiniBar = (roomId?: string) => {
     setError(null);
     try {
       await runTransaction(db, async (transaction) => {
+        // FIRST: Read all documents (all reads must happen before writes)
         const roomRef = doc(db, 'hotels', selectedHotel.id, 'rooms', targetRoomId);
         const roomDoc = await transaction.get(roomRef);
         
@@ -140,6 +151,18 @@ export const useMiniBar = (roomId?: string) => {
         const roomData = roomDoc.data() as Room;
         const currentMiniBar = roomData.miniBar || [];
 
+        // Read booking document if bookingId is provided (must be read before writes)
+        let bookingDoc = null;
+        if (bookingId) {
+          const bookingRef = doc(db, 'hotels', selectedHotel.id, 'bookings', bookingId);
+          bookingDoc = await transaction.get(bookingRef);
+          
+          if (!bookingDoc.exists()) {
+            throw new Error('Booking not found');
+          }
+        }
+
+        // THEN: Perform all calculations and writes
         // Deduct consumed items from mini-bar
         const updatedMiniBar = [...currentMiniBar];
         let totalAmount = 0;
@@ -192,8 +215,8 @@ export const useMiniBar = (roomId?: string) => {
           createdAt: serverTimestamp(),
         });
 
-        // If bookingId provided, add transaction to booking
-        if (bookingId) {
+        // If bookingId provided, add transaction to booking and update balance
+        if (bookingId && bookingDoc) {
           const transactionRef = collection(db, 'hotels', selectedHotel.id, 'bookings', bookingId, 'transactions');
           transaction.set(doc(transactionRef), {
             type: 'room_charge',
@@ -204,18 +227,14 @@ export const useMiniBar = (roomId?: string) => {
             createdAt: serverTimestamp(),
           });
 
-          // Update booking balance
+          // Update booking balance (bookingDoc was already read above)
           const bookingRef = doc(db, 'hotels', selectedHotel.id, 'bookings', bookingId);
-          const bookingDoc = await transaction.get(bookingRef);
-          
-          if (bookingDoc.exists()) {
-            const bookingData = bookingDoc.data();
-            transaction.update(bookingRef, {
-              totalAmount: (bookingData.totalAmount || 0) + totalAmount,
-              balance: (bookingData.balance || 0) + totalAmount,
-              updatedAt: serverTimestamp(),
-            });
-          }
+          const bookingData = bookingDoc.data();
+          transaction.update(bookingRef, {
+            totalAmount: (bookingData.totalAmount || 0) + totalAmount,
+            balance: (bookingData.balance || 0) + totalAmount,
+            updatedAt: serverTimestamp(),
+          });
         }
       });
     } catch (err) {

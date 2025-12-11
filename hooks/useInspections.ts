@@ -9,7 +9,8 @@ import {
   serverTimestamp,
   orderBy,
   where,
-  runTransaction
+  runTransaction,
+  Timestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { RoomInspection } from '@/types';
@@ -35,8 +36,14 @@ export const useInspections = () => {
       const docRef = await runTransaction(db, async (transaction) => {
         const inspectionRef = doc(collection(db, 'hotels', selectedHotel.id, 'room_inspections'));
         
+        // Convert inspectionDate to Timestamp if it's a Date object
+        const inspectionDate = inspectionData.inspectionDate instanceof Date
+          ? Timestamp.fromDate(inspectionData.inspectionDate)
+          : inspectionData.inspectionDate;
+        
         transaction.set(inspectionRef, {
           ...inspectionData,
+          inspectionDate,
           createdAt: serverTimestamp(),
         });
 

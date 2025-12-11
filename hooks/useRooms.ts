@@ -38,6 +38,7 @@ export const useRooms = () => {
           hotelId: selectedHotel.id,
           createdAt: roomDoc.data().createdAt?.toDate() || new Date(),
           updatedAt: roomDoc.data().updatedAt?.toDate() || new Date(),
+          lastInspection: roomDoc.data().lastInspection?.toDate() || undefined,
         } as Room;
       }
       return null;
@@ -147,6 +148,7 @@ export const useRooms = () => {
           hotelId: selectedHotel.id,
           createdAt: doc.data().createdAt?.toDate() || new Date(),
           updatedAt: doc.data().updatedAt?.toDate() || new Date(),
+          lastInspection: doc.data().lastInspection?.toDate() || undefined,
         } as Room));
 
         setRooms(roomsData);

@@ -16,7 +16,11 @@ import {
 import { useRooms } from '@/hooks/useRooms';
 import { useBookings } from '@/hooks/useBookings';
 import { useOrders } from '@/hooks/useOrders';
+import { useRoomServiceOrders } from '@/hooks/useRoomServiceOrders';
+import { useEventBookings } from '@/hooks/useEventBookings';
 import { useExpenses } from '@/hooks/useExpenses';
+import { useMiniBarConsumption } from '@/hooks/useMiniBarConsumption';
+import { useConciergeRequests } from '@/hooks/useConciergeRequests';
 import { formatCurrency } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -24,22 +28,123 @@ export default function DashboardPage() {
   const { rooms } = useRooms();
   const { bookings } = useBookings();
   const { orders } = useOrders();
+  const { orders: roomServiceOrders } = useRoomServiceOrders();
+  const { bookings: eventBookings } = useEventBookings();
   const { expenses } = useExpenses();
+  const { consumptions } = useMiniBarConsumption();
+  const { requests: conciergeRequests } = useConciergeRequests();
 
   // Calculate real-time statistics
   const stats = useMemo(() => {
-    // Room revenue (checked in and checked out bookings)
+    // Create booking lookup map for efficient status checking
+    const bookingMap = new Map(bookings.map(b => [b.id, b]));
+
+    // Room revenue: Only count checked_out bookings (revenue recognized at checkout)
     const roomRevenue = bookings
-      .filter(b => b.status === 'checked_in' || b.status === 'checked_out')
+      .filter(b => b.status === 'checked_out')
       .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
 
-    // F&B revenue (all orders except cancelled)
+    // F&B revenue: 
+    // - Orders WITH bookingId: Only count if booking is checked_out
+    // - Orders WITHOUT bookingId: Count immediately (separate charges)
     // Handle both old (totalAmount) and new (total) field names for backwards compatibility
     const fbRevenue = orders
       .filter(o => o.status !== 'cancelled')
-      .reduce((sum, o) => sum + (Number(o.total || (o as any).totalAmount) || 0), 0);
+      .reduce((sum, o) => {
+        const orderTotal = Number(o.total || (o as any).totalAmount) || 0;
+        
+        // If order is charged to a booking, only count if booking is checked_out
+        if (o.bookingId) {
+          const booking = bookingMap.get(o.bookingId);
+          if (booking && booking.status === 'checked_out') {
+            return sum + orderTotal;
+          }
+          // If booking not found or not checked_out, don't count
+          return sum;
+        }
+        
+        // Separate charge (no bookingId) - count immediately
+        return sum + orderTotal;
+      }, 0);
 
-    const totalRevenue = roomRevenue + fbRevenue;
+    // Room service revenue:
+    // - Orders WITH bookingId and paymentMethod === 'charge_to_room': DON'T count (already included in booking.totalAmount which is counted in room revenue)
+    // - Orders WITH paymentMethod === 'cash' or 'card': Count immediately if status === 'delivered'
+    // - Orders WITHOUT bookingId: Count immediately if status === 'delivered'
+    const roomServiceRevenue = roomServiceOrders
+      .filter(o => o.status !== 'cancelled')
+      .reduce((sum, o) => {
+        const orderTotal = Number(o.total) || 0;
+        
+        // If order is charged to a booking with charge_to_room, don't count it here
+        // It's already included in booking.totalAmount (counted in room revenue)
+        if (o.bookingId && o.paymentMethod === 'charge_to_room') {
+          return sum; // Skip - already counted in room revenue via booking.totalAmount
+        }
+        
+        // Cash or card payment - count immediately if delivered
+        if (o.paymentMethod === 'cash' || o.paymentMethod === 'card') {
+          if (o.status === 'delivered') {
+            return sum + orderTotal;
+          }
+          return sum;
+        }
+        
+        // Separate charge (no bookingId) - count immediately if delivered
+        if (!o.bookingId && o.status === 'delivered') {
+          return sum + orderTotal;
+        }
+        
+        return sum;
+      }, 0);
+
+    // Mini-bar revenue:
+    // - Consumptions WITH bookingId: DON'T count (already included in booking.totalAmount which is counted in room revenue)
+    // - Consumptions WITHOUT bookingId: Count immediately (separate charges)
+    const miniBarRevenue = consumptions.reduce((sum, c) => {
+      const consumptionTotal = Number(c.totalAmount) || 0;
+      
+      // If consumption is charged to a booking, don't count it here
+      // It's already included in booking.totalAmount (counted in room revenue)
+      if (c.bookingId) {
+        return sum; // Skip - already counted in room revenue via booking.totalAmount
+      }
+      
+      // Separate charge (no bookingId) - count immediately
+      return sum + consumptionTotal;
+    }, 0);
+
+    // Event bookings revenue:
+    // - Count bookings with status 'confirmed' or 'completed' (revenue recognized when confirmed)
+    // - Don't count 'inquiry', 'cancelled', or 'in_progress' (in_progress is during the event, revenue already recognized)
+    const eventRevenue = eventBookings
+      .filter(b => b.status === 'confirmed' || b.status === 'completed')
+      .reduce((sum, b) => sum + (Number(b.totalCost) || 0), 0);
+
+    // Concierge revenue:
+    // - Requests with status === 'completed'
+    // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
+    // - If paymentMethod === 'cash' or 'card': Count if paid === true
+    // - If no bookingId: Count if paid === true
+    const conciergeRevenue = conciergeRequests
+      .filter(r => r.status === 'completed')
+      .reduce((sum, r) => {
+        const total = Number(r.total || r.actualCost) || 0;
+        
+        // Skip if charged to room with bookingId (already counted in room revenue)
+        if (r.paymentMethod === 'charge_to_room' && r.bookingId) {
+          return sum;
+        }
+        
+        // Count if paid (cash/card) or no bookingId
+        if (r.paid || !r.bookingId) {
+          return sum + total;
+        }
+        
+        return sum;
+      }, 0);
+
+    const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue;
 
     // Total expenses
     const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -72,6 +177,10 @@ export default function DashboardPage() {
       totalRevenue,
       roomRevenue,
       fbRevenue,
+      roomServiceRevenue,
+      miniBarRevenue,
+      eventRevenue,
+      conciergeRevenue,
       totalExpenses,
       netProfit,
       activeGuests,
@@ -81,7 +190,7 @@ export default function DashboardPage() {
       todayCheckIns,
       pendingOrders,
     };
-  }, [rooms, bookings, orders, expenses]);
+  }, [rooms, bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests]);
 
   return (
     <DashboardLayout>
@@ -102,7 +211,7 @@ export default function DashboardPage() {
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)}
+                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)} | Room Service: {formatCurrency(stats.roomServiceRevenue)} | Events: {formatCurrency(stats.eventRevenue)} | Mini-bar: {formatCurrency(stats.miniBarRevenue)} | Concierge: {formatCurrency(stats.conciergeRevenue)}
               </p>
             </CardContent>
           </Card>

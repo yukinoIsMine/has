@@ -62,25 +62,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(null);
           }
         } catch (error) {
-          console.error('Error fetching user data:', error);
+          // Handle Firestore connectivity errors gracefully
+          if (error && typeof error === 'object' && 'code' in error) {
+            const firebaseError = error as { code?: string; message?: string };
+            if (firebaseError.code === 'unavailable' || firebaseError.code === 'failed-precondition') {
+              console.warn('Firestore connection issue. Operating in offline mode.');
+              // Don't set user to null on connectivity errors - keep current state
+              return;
+            }
+          }
+
+          // Log error details only if there's useful information
           if (error instanceof Error) {
-            const errorDetails: Record<string, any> = {
-              message: error.message || 'Unknown error',
-            };
+            const errorDetails: Record<string, any> = {};
+            if (error.message) {
+              errorDetails.message = error.message;
+            }
             if ((error as any).code) {
               errorDetails.code = (error as any).code;
             }
             if (error.stack) {
               errorDetails.stack = error.stack;
             }
-            if (Object.keys(errorDetails).length > 0) {
-              console.error('Error details:', errorDetails);
+            // Only log if we have at least a message or code
+            if (errorDetails.message || errorDetails.code) {
+              console.error('Error fetching user data:', errorDetails);
+            } else {
+              console.error('Error fetching user data:', error);
             }
           } else if (error) {
-            console.error('Error details:', {
-              error: String(error),
+            // For non-Error objects, try to extract useful info
+            const errorInfo: Record<string, any> = {
               type: typeof error,
-            });
+            };
+            if (error && typeof error === 'object') {
+              if ('code' in error) errorInfo.code = (error as any).code;
+              if ('message' in error) errorInfo.message = (error as any).message;
+            }
+            if (Object.keys(errorInfo).length > 1 || errorInfo.code || errorInfo.message) {
+              console.error('Error fetching user data:', errorInfo);
+            } else {
+              console.error('Error fetching user data:', error);
+            }
           }
           setUser(null);
         }

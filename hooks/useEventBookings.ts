@@ -104,9 +104,10 @@ export const useEventBookings = () => {
     }
     setLoading(true);
     setError(null);
-    const q = query(collection(db, 'hotels', selectedHotel.id, 'eventBookings'), orderBy('eventDate', 'desc'), orderBy('startTime', 'desc'));
+    // Use single orderBy to avoid composite index requirement
+    const q = query(collection(db, 'hotels', selectedHotel.id, 'eventBookings'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      setBookings(snapshot.docs.map(doc => {
+      const bookingsData = snapshot.docs.map(doc => {
         const data = doc.data();
         return {
           id: doc.id,
@@ -118,10 +119,19 @@ export const useEventBookings = () => {
           createdAt: data.createdAt?.toDate() || new Date(),
           updatedAt: data.updatedAt?.toDate() || new Date(),
         } as EventBooking;
-      }));
+      });
+      // Sort by eventDate and startTime in memory
+      bookingsData.sort((a, b) => {
+        const dateCompare = b.eventDate.getTime() - a.eventDate.getTime();
+        if (dateCompare !== 0) return dateCompare;
+        return b.startTime.getTime() - a.startTime.getTime();
+      });
+      setBookings(bookingsData);
       setLoading(false);
     }, (err) => {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      const errorMessage = err instanceof Error ? err.message : 'An error occurred';
+      setError(errorMessage);
+      console.error('Error fetching event bookings:', err);
       setLoading(false);
     });
     return () => unsubscribe();

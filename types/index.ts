@@ -108,7 +108,7 @@ export type RoomType = 'single' | 'double' | 'suite' | 'deluxe' | 'executive';
 export type MaintenanceStatus = 'ok' | 'needs_attention' | 'under_maintenance';
 
 // Room Amenities Types
-export type AmenityType = 'towels' | 'bed_linens' | 'toiletries' | 'pillows' | 'blankets';
+export type AmenityType = string; // Changed to string to support custom amenity names
 export type AmenityCondition = 'good' | 'worn' | 'needs_replacement';
 
 export interface RoomAmenity {
@@ -886,6 +886,9 @@ export interface ConciergeRequest {
   priority: 'low' | 'medium' | 'high' | 'urgent';
   estimatedCost?: number;
   actualCost?: number;
+  total?: number; // Total amount charged (uses actualCost if not specified)
+  paymentMethod?: PaymentMethod;
+  paid?: boolean;
   notes?: string;
   completedAt?: Date;
   completedBy?: string;

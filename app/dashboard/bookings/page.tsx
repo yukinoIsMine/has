@@ -92,6 +92,7 @@ export default function BookingsPage() {
     return bookingList.filter(booking => {
       if (booking.roomId !== roomId) return false;
       if (booking.status === 'cancelled') return false;
+      if (booking.status === 'checked_out') return false;
       
       const checkIn = new Date(booking.checkIn);
       const checkOut = new Date(booking.checkOut);
@@ -104,6 +105,7 @@ export default function BookingsPage() {
     return hourlyBookings.filter(booking => {
       if (booking.roomId !== roomId) return false;
       if (booking.status === 'cancelled') return false;
+      if (booking.status === 'checked_out') return false;
       
       return isSameDay(new Date(booking.checkIn), date);
     });
@@ -444,10 +446,6 @@ export default function BookingsPage() {
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 bg-yellow-400 rounded"></div>
                 <span>Pending</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 bg-gray-400 rounded"></div>
-                <span>Checked Out</span>
               </div>
               {viewType === 'nightly' && (
                 <div className="flex items-center gap-2">

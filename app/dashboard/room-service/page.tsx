@@ -10,6 +10,7 @@ import { Plus, Edit, Trash2, Coffee, Search } from 'lucide-react';
 import { useRoomServiceMenu } from '@/hooks/useRoomServiceMenu';
 import { useRoomServiceOrders } from '@/hooks/useRoomServiceOrders';
 import { RoomServiceMenuItem, RoomServiceOrder, RoomServiceOrderStatus } from '@/types';
+import { useAuthStore } from '@/stores/authStore';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { MenuItemFormDialog } from '@/components/room-service/MenuItemFormDialog';
@@ -46,6 +47,7 @@ const statusColors: Record<RoomServiceOrderStatus, string> = {
 export default function RoomServicePage() {
   const { menuItems, loading: menuLoading, deleteMenuItem } = useRoomServiceMenu();
   const { orders, loading: ordersLoading, updateOrderStatus, deleteOrder } = useRoomServiceOrders();
+  const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState('menu');
   const [isMenuItemDialogOpen, setIsMenuItemDialogOpen] = useState(false);
   const [isOrderDialogOpen, setIsOrderDialogOpen] = useState(false);
@@ -74,7 +76,9 @@ export default function RoomServicePage() {
 
   const handleStatusUpdate = async (orderId: string, status: RoomServiceOrderStatus) => {
     try {
-      await updateOrderStatus(orderId, status);
+      // Pass deliveredBy when marking as delivered
+      const deliveredBy = status === 'delivered' ? user?.uid : undefined;
+      await updateOrderStatus(orderId, status, deliveredBy);
       toast.success('Order status updated');
     } catch {
       toast.error('Failed to update status');
