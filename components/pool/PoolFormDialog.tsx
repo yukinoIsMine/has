@@ -40,6 +40,7 @@ const poolSchema = z.object({
     close: z.string().min(1, 'Close time is required'),
   }),
   lifeguardRequired: z.boolean(),
+  pricePerPerson: z.number().min(0, 'Price cannot be negative').optional(),
 });
 
 type PoolFormData = z.infer<typeof poolSchema>;
@@ -74,6 +75,7 @@ export function PoolFormDialog({ open, onOpenChange, pool }: PoolFormDialogProps
         close: '22:00',
       },
       lifeguardRequired: false,
+      pricePerPerson: undefined,
     },
   });
 
@@ -90,6 +92,7 @@ export function PoolFormDialog({ open, onOpenChange, pool }: PoolFormDialogProps
       setValue('temperature', pool.temperature);
       setValue('operatingHours', pool.operatingHours);
       setValue('lifeguardRequired', pool.lifeguardRequired);
+      setValue('pricePerPerson', pool.pricePerPerson);
     } else {
       reset();
     }
@@ -248,6 +251,25 @@ export function PoolFormDialog({ open, onOpenChange, pool }: PoolFormDialogProps
             <Label htmlFor="lifeguardRequired" className="cursor-pointer">
               Lifeguard Required
             </Label>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="pricePerPerson">Price Per Person (for non-booking guests)</Label>
+            <Input
+              id="pricePerPerson"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="0.00"
+              {...register('pricePerPerson', { valueAsNumber: true })}
+              disabled={loading}
+            />
+            <p className="text-xs text-gray-500">
+              Guests with bookings get free access. Non-booking guests will be charged this amount per person.
+            </p>
+            {errors.pricePerPerson && (
+              <p className="text-sm text-red-500">{errors.pricePerPerson.message}</p>
+            )}
           </div>
 
           <DialogFooter>

@@ -952,6 +952,36 @@ service cloud.firestore {
 
     
 
+    // Fitness Members
+
+    match /hotels/{hotelId}/fitnessMembers/{memberId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin or users with assigned role can create/update members
+
+      allow create, update: if isAuthenticated() && (
+
+        isSuperAdmin() || 
+
+        (hasAssignedRole() && belongsToHotel(hotelId))
+
+      );
+
+      
+
+      // Only Super Admin and Manager can delete members
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
     // ============================================
 
     // SWIMMING POOL SUBCOLLECTIONS
@@ -1111,6 +1141,34 @@ service cloud.firestore {
       
 
       // Only Super Admin and Manager can delete reservations
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Restaurant Menu
+
+    match /hotels/{hotelId}/restaurantMenu/{menuItemId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // Restaurant Orders
+
+    match /hotels/{hotelId}/restaurantOrders/{orderId} {
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
 
       allow delete: if isAuthenticated() && canManageHotel(hotelId);
 

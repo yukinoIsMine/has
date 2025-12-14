@@ -13,7 +13,7 @@ import {
   Timestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { FitnessAccess } from '@/types';
+import { FitnessAccess, PaymentMethod } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
 
 export const useFitnessAccess = () => {
@@ -119,6 +119,38 @@ export const useFitnessAccess = () => {
     }
   };
 
+  const processPayment = async (id: string, paymentMethod: PaymentMethod) => {
+    if (!selectedHotel) {
+      throw new Error('No hotel selected');
+    }
+
+    setError(null);
+    try {
+      // Get the current access record
+      const currentAccess = await getAccessById(id);
+      if (!currentAccess) {
+        throw new Error('Access record not found');
+      }
+
+      // Check if already paid
+      if (currentAccess.paid) {
+        throw new Error('Payment already processed');
+      }
+
+      const updateData: Record<string, unknown> = {
+        paymentMethod,
+        paid: true,
+        updatedAt: serverTimestamp(),
+      };
+
+      await updateDoc(doc(db, 'hotels', selectedHotel.id, 'fitnessAccess', id), updateData);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An error occurred';
+      setError(errorMessage);
+      throw err;
+    }
+  };
+
   useEffect(() => {
     if (!selectedHotel) {
       setAccessRecords([]);
@@ -167,5 +199,6 @@ export const useFitnessAccess = () => {
     updateAccess,
     checkOut,
     deleteAccess,
+    processPayment,
   };
 };

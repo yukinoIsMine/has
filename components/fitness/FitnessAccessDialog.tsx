@@ -25,6 +25,7 @@ import {
 import { FitnessAccess, FitnessAccessType } from '@/types';
 import { useFitnessAccess } from '@/hooks/useFitnessAccess';
 import { useFitnessEquipment } from '@/hooks/useFitnessEquipment';
+import { useFitnessMembers } from '@/hooks/useFitnessMembers';
 import { useBookings } from '@/hooks/useBookings';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
@@ -34,8 +35,21 @@ const accessSchema = z.object({
   bookingId: z.string().optional(),
   guestName: z.string().min(1, 'Guest name is required'),
   guestRoomNumber: z.string().optional(),
-  accessType: z.enum(['complimentary', 'paid', 'membership']),
+  accessType: z.enum(['member', 'pay_per_day']),
+  memberId: z.string().optional(),
+  price: z.number().min(0, 'Price cannot be negative').optional(),
   equipmentUsed: z.array(z.string()).optional(),
+}).refine((data) => {
+  if (data.accessType === 'member') {
+    return !!data.memberId;
+  }
+  if (data.accessType === 'pay_per_day') {
+    return data.price !== undefined && data.price > 0;
+  }
+  return true;
+}, {
+  message: 'Member selection or price is required',
+  path: ['accessType'],
 });
 
 type AccessFormData = z.infer<typeof accessSchema>;
@@ -49,6 +63,7 @@ interface FitnessAccessDialogProps {
 export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAccessDialogProps) {
   const { createAccess, updateAccess, checkOut, loading } = useFitnessAccess();
   const { equipment } = useFitnessEquipment();
+  const { members, getActiveMembers } = useFitnessMembers();
   const { bookings } = useBookings();
   const { user } = useAuthStore();
 
@@ -65,13 +80,17 @@ export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAcces
       bookingId: '',
       guestName: '',
       guestRoomNumber: '',
-      accessType: 'complimentary',
+      accessType: 'pay_per_day',
+      memberId: '',
+      price: 0,
       equipmentUsed: [],
     },
   });
 
   const bookingId = watch('bookingId');
   const accessType = watch('accessType');
+  const memberId = watch('memberId');
+  const activeMembers = getActiveMembers();
 
   useEffect(() => {
     if (access) {
@@ -79,11 +98,23 @@ export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAcces
       setValue('guestName', access.guestName);
       setValue('guestRoomNumber', access.guestRoomNumber || '');
       setValue('accessType', access.accessType);
+      setValue('memberId', access.memberId || '');
+      setValue('price', access.price || 0);
       setValue('equipmentUsed', access.equipmentUsed || []);
     } else {
       reset();
     }
   }, [access, setValue, reset]);
+
+  useEffect(() => {
+    // When member is selected, update guest name
+    if (memberId && accessType === 'member') {
+      const member = members.find(m => m.id === memberId);
+      if (member) {
+        setValue('guestName', member.memberName);
+      }
+    }
+  }, [memberId, accessType, members, setValue]);
 
   useEffect(() => {
     if (bookingId && bookings.length > 0) {
@@ -112,12 +143,25 @@ export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAcces
         }
       } else {
         // Check in
-        await createAccess({
+        const accessData: any = {
           ...data,
           hotelId: '', // Will be set by hook
           checkInTime: new Date(),
           recordedBy: user?.uid || '',
-        });
+        };
+
+        // Set payment status based on access type
+        if (data.accessType === 'member') {
+          // Members already paid for membership, so mark as paid
+          accessData.paid = true;
+          accessData.memberId = data.memberId;
+        } else if (data.accessType === 'pay_per_day') {
+          // Pay-per-day: not paid yet, will be paid separately
+          accessData.paid = false;
+          accessData.price = data.price;
+        }
+
+        await createAccess(accessData);
         toast.success('Guest checked in successfully');
       }
       onOpenChange(false);
@@ -186,20 +230,73 @@ export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAcces
 
           <div className="space-y-2">
             <Label htmlFor="accessType">Access Type *</Label>
-            <Select value={accessType} onValueChange={(value) => setValue('accessType', value as FitnessAccessType)}>
+            <Select value={accessType} onValueChange={(value) => {
+              setValue('accessType', value as FitnessAccessType);
+              // Reset dependent fields when access type changes
+              if (value === 'member') {
+                setValue('price', 0);
+                setValue('memberId', '');
+              } else {
+                setValue('memberId', '');
+              }
+            }}>
               <SelectTrigger>
                 <SelectValue placeholder="Select access type" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="complimentary">Complimentary</SelectItem>
-                <SelectItem value="paid">Paid</SelectItem>
-                <SelectItem value="membership">Membership</SelectItem>
+                <SelectItem value="member">Member</SelectItem>
+                <SelectItem value="pay_per_day">Pay Per Day</SelectItem>
               </SelectContent>
             </Select>
             {errors.accessType && (
               <p className="text-sm text-red-500">{errors.accessType.message}</p>
             )}
           </div>
+
+          {accessType === 'member' && (
+            <div className="space-y-2">
+              <Label htmlFor="memberId">Select Member *</Label>
+              <Select 
+                value={memberId || 'none'} 
+                onValueChange={(value) => setValue('memberId', value === 'none' ? '' : value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select member" />
+                </SelectTrigger>
+                <SelectContent>
+                  {activeMembers.length === 0 ? (
+                    <SelectItem value="none" disabled>No active members</SelectItem>
+                  ) : (
+                    activeMembers.map((member) => (
+                      <SelectItem key={member.id} value={member.id}>
+                        {member.memberName} (Expires: {member.membershipEndDate.toLocaleDateString()})
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+              {errors.memberId && (
+                <p className="text-sm text-red-500">{errors.memberId.message}</p>
+              )}
+            </div>
+          )}
+
+          {accessType === 'pay_per_day' && (
+            <div className="space-y-2">
+              <Label htmlFor="price">Price *</Label>
+              <Input
+                id="price"
+                type="number"
+                step="0.01"
+                placeholder="0.00"
+                {...register('price', { valueAsNumber: true })}
+                disabled={loading}
+              />
+              {errors.price && (
+                <p className="text-sm text-red-500">{errors.price.message}</p>
+              )}
+            </div>
+          )}
 
           {!access?.checkOutTime && (
             <div className="space-y-2">

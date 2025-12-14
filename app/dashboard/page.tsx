@@ -23,6 +23,10 @@ import { useMiniBarConsumption } from '@/hooks/useMiniBarConsumption';
 import { useConciergeRequests } from '@/hooks/useConciergeRequests';
 import { useLaundryServices } from '@/hooks/useLaundryServices';
 import { useSpaAppointments } from '@/hooks/useSpaAppointments';
+import { useRestaurantOrders } from '@/hooks/useRestaurantOrders';
+import { usePoolAccess } from '@/hooks/usePoolAccess';
+import { useFitnessAccess } from '@/hooks/useFitnessAccess';
+import { useFitnessMembers } from '@/hooks/useFitnessMembers';
 import { formatCurrency } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -37,6 +41,10 @@ export default function DashboardPage() {
   const { requests: conciergeRequests } = useConciergeRequests();
   const { services: laundryServices } = useLaundryServices();
   const { appointments: spaAppointments } = useSpaAppointments();
+  const { orders: restaurantOrders } = useRestaurantOrders();
+  const { accessRecords: poolAccessRecords } = usePoolAccess();
+  const { accessRecords: fitnessAccessRecords } = useFitnessAccess();
+  const { members: fitnessMembers } = useFitnessMembers();
 
   // Calculate real-time statistics
   const stats = useMemo(() => {
@@ -171,6 +179,20 @@ export default function DashboardPage() {
         return sum;
       }, 0);
 
+    // Restaurant revenue:
+    // - Orders with status === 'completed' AND paid === true
+    // - Only cash/card payments (no charge_to_room option)
+    const restaurantRevenue = restaurantOrders
+      .filter(o => {
+        const isCompleted = o.status === 'completed';
+        const isPaid = o.paid === true; // Explicit boolean check
+        return isCompleted && isPaid;
+      })
+      .reduce((sum, o) => {
+        const orderTotal = Number(o.total) || 0;
+        return sum + orderTotal;
+      }, 0);
+
     // Spa revenue:
     // - Appointments with status === 'completed'
     // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
@@ -194,7 +216,44 @@ export default function DashboardPage() {
         return sum;
       }, 0);
 
-    const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue;
+    // Pool revenue:
+    // - Access records with paid === true
+    // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
+    // - If paymentMethod === 'cash' or 'card': Count if paid === true
+    // - If no bookingId: Count if paid === true
+    const poolRevenue = poolAccessRecords
+      .filter(a => a.paid === true && (a.price || 0) > 0)
+      .reduce((sum, a) => {
+        const accessTotal = Number(a.price) || 0;
+        
+        // Skip if charged to room with bookingId (already counted in room revenue)
+        if (a.paymentMethod === 'charge_to_room' && a.bookingId) {
+          return sum;
+        }
+        
+        // Count if paid (cash/card) or no bookingId
+        if (a.paid || !a.bookingId) {
+          return sum + accessTotal;
+        }
+        
+        return sum;
+      }, 0);
+
+    // Fitness revenue:
+    // - Pay-per-day revenue: Sum of price from access records where paid === true and accessType === 'pay_per_day'
+    // - Membership revenue: Sum of membershipPrice from all FitnessMember records (revenue recognized when membership is created)
+    const fitnessPayPerDayRevenue = fitnessAccessRecords
+      .filter(a => a.paid === true && (a.price || 0) > 0 && a.accessType === 'pay_per_day')
+      .reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+    
+    const fitnessMembershipRevenue = fitnessMembers.reduce((sum, m) => {
+      const price = Number(m.membershipPrice) || 0;
+      return sum + price;
+    }, 0);
+    
+    const fitnessRevenue = fitnessPayPerDayRevenue + fitnessMembershipRevenue;
+
+    const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue + restaurantRevenue + poolRevenue + fitnessRevenue;
 
     // Total expenses
     const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -233,6 +292,8 @@ export default function DashboardPage() {
       conciergeRevenue,
       laundryRevenue,
       spaRevenue,
+      poolRevenue,
+      fitnessRevenue,
       totalExpenses,
       netProfit,
       activeGuests,
@@ -242,7 +303,7 @@ export default function DashboardPage() {
       todayCheckIns,
       pendingOrders,
     };
-  }, [rooms, bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments]);
+  }, [rooms, bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments, restaurantOrders, poolAccessRecords, fitnessAccessRecords, fitnessMembers]);
 
   return (
     <DashboardLayout>
@@ -263,7 +324,7 @@ export default function DashboardPage() {
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)} | Room Service: {formatCurrency(stats.roomServiceRevenue)} | Events: {formatCurrency(stats.eventRevenue)} | Mini-bar: {formatCurrency(stats.miniBarRevenue)} | Concierge: {formatCurrency(stats.conciergeRevenue)} | Laundry: {formatCurrency(stats.laundryRevenue)} | Spa: {formatCurrency(stats.spaRevenue)}
+                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)} | Room Service: {formatCurrency(stats.roomServiceRevenue)} | Events: {formatCurrency(stats.eventRevenue)} | Mini-bar: {formatCurrency(stats.miniBarRevenue)} | Concierge: {formatCurrency(stats.conciergeRevenue)} | Laundry: {formatCurrency(stats.laundryRevenue)} | Spa: {formatCurrency(stats.spaRevenue)} | Restaurant: {formatCurrency(stats.restaurantRevenue)} | Pool: {formatCurrency(stats.poolRevenue)} | Fitness: {formatCurrency(stats.fitnessRevenue)}
               </p>
             </CardContent>
           </Card>

@@ -14,7 +14,8 @@ import {
   Search,
   LogIn,
   LogOut,
-  Wrench
+  Wrench,
+  DollarSign
 } from 'lucide-react';
 import { usePools } from '@/hooks/usePools';
 import { usePoolAccess } from '@/hooks/usePoolAccess';
@@ -25,6 +26,8 @@ import { Input } from '@/components/ui/input';
 import { PoolFormDialog } from '@/components/pool/PoolFormDialog';
 import { PoolAccessDialog } from '@/components/pool/PoolAccessDialog';
 import { PoolMaintenanceDialog } from '@/components/pool/PoolMaintenanceDialog';
+import { PoolPaymentDialog } from '@/components/pool/PoolPaymentDialog';
+import { formatCurrency } from '@/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -59,8 +62,10 @@ export default function PoolPage() {
   const [isPoolDialogOpen, setIsPoolDialogOpen] = useState(false);
   const [isAccessDialogOpen, setIsAccessDialogOpen] = useState(false);
   const [isMaintenanceDialogOpen, setIsMaintenanceDialogOpen] = useState(false);
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
   const [editingPool, setEditingPool] = useState<Pool | null>(null);
   const [editingAccess, setEditingAccess] = useState<PoolAccess | null>(null);
+  const [paymentAccess, setPaymentAccess] = useState<PoolAccess | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [poolToDelete, setPoolToDelete] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -98,6 +103,11 @@ export default function PoolPage() {
     setIsMaintenanceDialogOpen(true);
   };
 
+  const handleProcessPayment = (access: PoolAccess) => {
+    setPaymentAccess(access);
+    setIsPaymentDialogOpen(true);
+  };
+
   const filteredPools = pools.filter(pool =>
     pool.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     pool.location.toLowerCase().includes(searchQuery.toLowerCase())
@@ -109,10 +119,18 @@ export default function PoolPage() {
   );
 
   const activeAccess = accessRecords.filter(a => !a.checkOutTime);
+  
+  // Calculate actual occupancy for each pool from active access records
+  const poolOccupancyMap = new Map<string, number>();
+  activeAccess.forEach(access => {
+    const current = poolOccupancyMap.get(access.poolId) || 0;
+    poolOccupancyMap.set(access.poolId, current + (access.numberOfGuests || 0));
+  });
+
   const stats = {
     totalPools: pools.length,
     openPools: pools.filter(p => p.status === 'open').length,
-    totalOccupancy: pools.reduce((sum, p) => sum + p.currentOccupancy, 0),
+    totalOccupancy: Array.from(poolOccupancyMap.values()).reduce((sum, occ) => sum + occ, 0),
     totalCapacity: pools.reduce((sum, p) => sum + p.capacity, 0),
     activeGuests: activeAccess.reduce((sum, a) => sum + a.numberOfGuests, 0),
   };
@@ -239,11 +257,14 @@ export default function PoolPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredPools.map((pool) => (
+                      {filteredPools.map((pool) => {
+                        // Calculate actual occupancy from active access records
+                        const actualOccupancy = poolOccupancyMap.get(pool.id) || 0;
+                        return (
                         <TableRow key={pool.id}>
                           <TableCell className="font-medium">{pool.name}</TableCell>
                           <TableCell>{pool.location}</TableCell>
-                          <TableCell>{pool.currentOccupancy}/{pool.capacity}</TableCell>
+                          <TableCell>{actualOccupancy}/{pool.capacity}</TableCell>
                           <TableCell>
                             <Badge className={statusColors[pool.status]} variant="outline">
                               {pool.status}
@@ -282,7 +303,8 @@ export default function PoolPage() {
                             </div>
                           </TableCell>
                         </TableRow>
-                      ))}
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 )}
@@ -327,6 +349,8 @@ export default function PoolPage() {
                         <TableHead>Pool</TableHead>
                         <TableHead>Room</TableHead>
                         <TableHead>Guests</TableHead>
+                        <TableHead>Price</TableHead>
+                        <TableHead>Payment</TableHead>
                         <TableHead>Check In</TableHead>
                         <TableHead>Check Out</TableHead>
                         <TableHead>Status</TableHead>
@@ -342,6 +366,29 @@ export default function PoolPage() {
                             <TableCell>{pool?.name || '-'}</TableCell>
                             <TableCell>{access.guestRoomNumber || '-'}</TableCell>
                             <TableCell>{access.numberOfGuests}</TableCell>
+                            <TableCell>
+                              {access.price !== undefined && access.price > 0 
+                                ? formatCurrency(access.price)
+                                : access.bookingId 
+                                  ? <span className="text-green-600">Free</span>
+                                  : '-'
+                              }
+                            </TableCell>
+                            <TableCell>
+                              {access.price !== undefined && access.price > 0 ? (
+                                access.paid ? (
+                                  <Badge className="bg-green-100 text-green-800" variant="outline">
+                                    Paid ({access.paymentMethod || 'N/A'})
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-red-100 text-red-800" variant="outline">
+                                    Unpaid
+                                  </Badge>
+                                )
+                              ) : (
+                                <Badge variant="outline">N/A</Badge>
+                              )}
+                            </TableCell>
                             <TableCell>{access.checkInTime.toLocaleString('en-US')}</TableCell>
                             <TableCell>
                               {access.checkOutTime ? access.checkOutTime.toLocaleString('en-US') : '-'}
@@ -352,16 +399,29 @@ export default function PoolPage() {
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right">
-                              {!access.checkOutTime && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => handleCheckOut(access)}
-                                >
-                                  <LogOut className="h-3 w-3 mr-1" />
-                                  Check Out
-                                </Button>
-                              )}
+                              <div className="flex justify-end gap-2">
+                                {!access.checkOutTime && access.price !== undefined && access.price > 0 && !access.paid && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleProcessPayment(access)}
+                                    className="text-green-600 hover:text-green-700"
+                                  >
+                                    <DollarSign className="h-3 w-3 mr-1" />
+                                    Pay
+                                  </Button>
+                                )}
+                                {!access.checkOutTime && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => handleCheckOut(access)}
+                                  >
+                                    <LogOut className="h-3 w-3 mr-1" />
+                                    Check Out
+                                  </Button>
+                                )}
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -452,6 +512,15 @@ export default function PoolPage() {
           if (!open) setSelectedPoolForMaintenance(null);
         }}
         poolId={selectedPoolForMaintenance || undefined}
+      />
+
+      <PoolPaymentDialog
+        open={isPaymentDialogOpen}
+        onOpenChange={(open) => {
+          setIsPaymentDialogOpen(open);
+          if (!open) setPaymentAccess(null);
+        }}
+        access={paymentAccess}
       />
 
       {/* Delete Confirmation */}

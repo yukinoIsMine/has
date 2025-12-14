@@ -603,7 +603,7 @@ export interface ThreeWayMatch {
 
 // Fitness Center / Gym Types
 export type FitnessEquipmentStatus = 'available' | 'in_use' | 'maintenance' | 'out_of_order';
-export type FitnessAccessType = 'complimentary' | 'paid' | 'membership';
+export type FitnessAccessType = 'member' | 'pay_per_day';
 
 export interface FitnessEquipment {
   id: string;
@@ -621,16 +621,37 @@ export interface FitnessEquipment {
   updatedAt: Date;
 }
 
+export interface FitnessMember {
+  id: string;
+  hotelId: string;
+  memberName: string;
+  email?: string;
+  phone?: string;
+  membershipStartDate: Date;
+  membershipEndDate: Date;
+  membershipPrice: number; // Price paid for membership
+  paymentMethod: PaymentMethod; // 'cash' | 'card'
+  isActive: boolean;
+  notes?: string;
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface FitnessAccess {
   id: string;
   hotelId: string;
   bookingId?: string; // Link to guest booking
+  memberId?: string; // Reference to FitnessMember if access type is membership
   guestName: string;
   guestRoomNumber?: string;
   accessType: FitnessAccessType;
   checkInTime: Date;
   checkOutTime?: Date;
   equipmentUsed?: string[]; // Equipment IDs
+  price?: number; // Price for pay-per-day access
+  paymentMethod?: PaymentMethod; // 'cash' | 'card' (no charge_to_room)
+  paid?: boolean; // Payment status
   recordedBy: string;
   createdAt: Date;
   updatedAt: Date;
@@ -654,6 +675,7 @@ export interface Pool {
     close: string; // "22:00"
   };
   lifeguardRequired: boolean;
+  pricePerPerson?: number; // Price per person for non-booking guests (free if has booking)
   createdAt: Date;
   updatedAt: Date;
 }
@@ -670,6 +692,9 @@ export interface PoolAccess {
   checkOutTime?: Date;
   lifeguardOnDuty?: string; // Staff ID
   recordedBy: string;
+  price?: number; // Total price (numberOfGuests * pool.pricePerPerson, or 0 if has booking)
+  paymentMethod?: PaymentMethod; // 'cash' | 'card' | 'charge_to_room'
+  paid?: boolean; // Whether payment has been processed
   createdAt: Date;
   updatedAt: Date;
 }
@@ -772,6 +797,58 @@ export interface RestaurantReservation {
   confirmedAt?: Date;
   seatedAt?: Date;
   completedAt?: Date;
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Restaurant Menu Types
+export type RestaurantMenuItemCategory = 'appetizer' | 'main' | 'dessert' | 'beverage' | 'salad' | 'soup' | 'side';
+
+export interface RestaurantMenuItem {
+  id: string;
+  hotelId: string;
+  name: string;
+  category: RestaurantMenuItemCategory;
+  description?: string;
+  price: number;
+  available: boolean;
+  preparationTime?: number; // minutes
+  imageUrl?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Restaurant Order Types
+export type RestaurantOrderStatus = 'pending' | 'preparing' | 'ready' | 'served' | 'completed' | 'cancelled';
+
+export interface RestaurantOrder {
+  id: string;
+  hotelId: string;
+  tableId: string;
+  tableNumber: string;
+  reservationId?: string; // Optional link to reservation
+  items: {
+    menuItemId: string;
+    name: string;
+    quantity: number;
+    price: number;
+    subtotal: number;
+    specialInstructions?: string;
+  }[];
+  subtotal: number;
+  tax: number;
+  serviceCharge: number;
+  total: number;
+  status: RestaurantOrderStatus;
+  specialInstructions?: string;
+  orderedAt: Date;
+  preparedAt?: Date;
+  servedAt?: Date;
+  completedAt?: Date;
+  paymentMethod: 'cash' | 'card';
+  paid: boolean;
+  paidAt?: Date;
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;

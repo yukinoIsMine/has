@@ -29,6 +29,7 @@ import { useBookings } from '@/hooks/useBookings';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { formatCurrency } from '@/lib/utils';
 
 const accessSchema = z.object({
   poolId: z.string().min(1, 'Pool is required'),
@@ -48,7 +49,7 @@ interface PoolAccessDialogProps {
 }
 
 export function PoolAccessDialog({ open, onOpenChange, access }: PoolAccessDialogProps) {
-  const { createAccess, updateAccess, checkOut, loading } = usePoolAccess();
+  const { createAccess, updateAccess, checkOut, loading, accessRecords } = usePoolAccess();
   const { pools } = usePools();
   const { bookings } = useBookings();
   const { user } = useAuthStore();
@@ -74,6 +75,7 @@ export function PoolAccessDialog({ open, onOpenChange, access }: PoolAccessDialo
 
   const bookingId = watch('bookingId');
   const poolId = watch('poolId');
+  const numberOfGuests = watch('numberOfGuests') || 1;
 
   useEffect(() => {
     if (access) {
@@ -112,11 +114,19 @@ export function PoolAccessDialog({ open, onOpenChange, access }: PoolAccessDialo
           toast.success('Access record updated successfully');
         }
       } else {
+        // Calculate price: free if has booking, otherwise pricePerPerson * numberOfGuests
+        const selectedPool = pools.find(p => p.id === data.poolId);
+        const price = data.bookingId 
+          ? 0 
+          : (selectedPool?.pricePerPerson || 0) * numberOfGuests;
+        
         await createAccess({
           ...data,
           hotelId: '',
           checkInTime: new Date(),
           recordedBy: user?.uid || '',
+          price: price,
+          paid: !!data.bookingId, // Auto-paid if has booking (free)
         });
         toast.success('Guest checked in successfully');
       }
@@ -163,11 +173,23 @@ export function PoolAccessDialog({ open, onOpenChange, access }: PoolAccessDialo
             )}
           </div>
 
-          {selectedPool && (
-            <div className="text-sm text-gray-600 bg-gray-50 p-2 rounded">
-              Capacity: {selectedPool.currentOccupancy}/{selectedPool.capacity}
-            </div>
-          )}
+          {selectedPool && (() => {
+            // Calculate actual occupancy from active access records
+            const activeAccessForPool = accessRecords.filter(
+              a => a.poolId === selectedPool.id && !a.checkOutTime
+            );
+            const actualOccupancy = activeAccessForPool.reduce(
+              (sum, a) => sum + (a.numberOfGuests || 0), 0
+            );
+            return (
+              <div className="text-sm text-gray-600 bg-gray-50 p-2 rounded space-y-1">
+                <div>Capacity: {actualOccupancy}/{selectedPool.capacity}</div>
+                {selectedPool.pricePerPerson !== undefined && selectedPool.pricePerPerson > 0 && (
+                  <div>Price per person: {formatCurrency(selectedPool.pricePerPerson)}</div>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="space-y-2">
             <Label htmlFor="bookingId">Booking (Optional)</Label>
@@ -233,6 +255,40 @@ export function PoolAccessDialog({ open, onOpenChange, access }: PoolAccessDialo
               disabled={loading}
             />
           </div>
+
+          {/* Price Summary */}
+          {!access && selectedPool && poolId && (
+            <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+              <div className="text-sm font-semibold text-gray-700 mb-2">Price Summary</div>
+              {bookingId ? (
+                <div className="text-sm text-green-700">
+                  ✓ Free access (Guest has booking)
+                </div>
+              ) : selectedPool.pricePerPerson && selectedPool.pricePerPerson > 0 ? (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-sm">
+                    <span>Price per person:</span>
+                    <span>{formatCurrency(selectedPool.pricePerPerson)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span>Number of guests:</span>
+                    <span>{numberOfGuests}</span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-base pt-1 border-t border-blue-300">
+                    <span>Total:</span>
+                    <span className="text-blue-700">{formatCurrency((selectedPool.pricePerPerson || 0) * numberOfGuests)}</span>
+                  </div>
+                  <div className="text-xs text-gray-600 mt-2">
+                    Payment will be processed after check-in
+                  </div>
+                </div>
+              ) : (
+                <div className="text-sm text-gray-600">
+                  No fee configured for this pool
+                </div>
+              )}
+            </div>
+          )}
 
           <DialogFooter>
             <Button

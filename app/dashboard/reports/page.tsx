@@ -23,6 +23,10 @@ import { useMiniBarConsumption } from '@/hooks/useMiniBarConsumption';
 import { useConciergeRequests } from '@/hooks/useConciergeRequests';
 import { useLaundryServices } from '@/hooks/useLaundryServices';
 import { useSpaAppointments } from '@/hooks/useSpaAppointments';
+import { useRestaurantOrders } from '@/hooks/useRestaurantOrders';
+import { usePoolAccess } from '@/hooks/usePoolAccess';
+import { useFitnessAccess } from '@/hooks/useFitnessAccess';
+import { useFitnessMembers } from '@/hooks/useFitnessMembers';
 import { formatCurrency } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -49,6 +53,10 @@ export default function ReportsPage() {
   const { requests: conciergeRequests } = useConciergeRequests();
   const { services: laundryServices } = useLaundryServices();
   const { appointments: spaAppointments } = useSpaAppointments();
+  const { orders: restaurantOrders } = useRestaurantOrders();
+  const { accessRecords: poolAccessRecords } = usePoolAccess();
+  const { accessRecords: fitnessAccessRecords } = useFitnessAccess();
+  const { members: fitnessMembers } = useFitnessMembers();
   
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -173,8 +181,42 @@ export default function ReportsPage() {
         const date = a.createdAt;
         return date >= start && date <= end;
       }),
+      restaurantOrders: restaurantOrders.filter(o => {
+        // For restaurant orders, filter by completedAt date if completed and paid (when revenue is recognized)
+        // If not completed yet, filter by createdAt
+        if (o.status === 'completed' && o.paid && o.completedAt) {
+          const date = o.completedAt;
+          return date >= start && date <= end;
+        }
+        // Not completed or not paid - filter by creation date
+        const date = o.createdAt;
+        return date >= start && date <= end;
+      }),
+      poolAccess: poolAccessRecords.filter(a => {
+        // For pool access, filter by checkInTime date (when access was granted)
+        // Only count paid access records
+        if (a.paid && a.price && a.price > 0) {
+          const date = a.checkInTime;
+          return date >= start && date <= end;
+        }
+        return false;
+      }),
+      fitnessAccess: fitnessAccessRecords.filter(a => {
+        // For fitness access, filter by checkInTime date (when access was granted)
+        // Only count paid pay-per-day access records
+        if (a.paid && a.price && a.price > 0 && a.accessType === 'pay_per_day') {
+          const date = a.checkInTime;
+          return date >= start && date <= end;
+        }
+        return false;
+      }),
+      fitnessMembers: fitnessMembers.filter(m => {
+        // For fitness members, filter by createdAt date (when membership was purchased/paid)
+        const date = m.createdAt;
+        return date >= start && date <= end;
+      }),
     };
-  }, [bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments, startDate, endDate]);
+  }, [bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments, restaurantOrders, poolAccessRecords, fitnessAccessRecords, fitnessMembers, startDate, endDate]);
 
   // Calculate revenue with proper recognition logic
   // Create booking lookup map for efficient status checking
@@ -334,7 +376,57 @@ export default function ReportsPage() {
       return sum;
     }, 0);
 
-  const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue;
+  // Restaurant revenue:
+  // - Orders with status === 'completed' AND paid === true
+  // - Only cash/card payments (no charge_to_room option)
+  const restaurantRevenue = filteredData.restaurantOrders
+    .filter(o => {
+      const isCompleted = o.status === 'completed';
+      const isPaid = o.paid === true; // Explicit boolean check
+      return isCompleted && isPaid;
+    })
+    .reduce((sum, o) => {
+      const orderTotal = Number(o.total) || 0;
+      return sum + orderTotal;
+    }, 0);
+
+  // Pool revenue:
+  // - Access records with paid === true
+  // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
+  // - If paymentMethod === 'cash' or 'card': Count if paid === true
+  // - If no bookingId: Count if paid === true
+  const poolRevenue = filteredData.poolAccess.reduce((sum, a) => {
+    const accessTotal = Number(a.price) || 0;
+    
+    // Skip if charged to room with bookingId (already counted in room revenue)
+    if (a.paymentMethod === 'charge_to_room' && a.bookingId) {
+      return sum;
+    }
+    
+    // Count if paid (cash/card) or no bookingId
+    if (a.paid || !a.bookingId) {
+      return sum + accessTotal;
+    }
+    
+    return sum;
+  }, 0);
+
+  // Fitness revenue:
+  // - Pay-per-day revenue: Sum of price from filtered access records where paid === true and accessType === 'pay_per_day'
+  // - Membership revenue: Sum of membershipPrice from filtered member records
+  const fitnessPayPerDayRevenue = filteredData.fitnessAccess.reduce((sum, a) => {
+    const price = Number(a.price) || 0;
+    return sum + price;
+  }, 0);
+  
+  const fitnessMembershipRevenue = filteredData.fitnessMembers.reduce((sum, m) => {
+    const price = Number(m.membershipPrice) || 0;
+    return sum + price;
+  }, 0);
+  
+  const fitnessRevenue = fitnessPayPerDayRevenue + fitnessMembershipRevenue;
+
+  const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue + restaurantRevenue + poolRevenue + fitnessRevenue;
 
   // Calculate expenses
   const totalExpenses = filteredData.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -360,6 +452,9 @@ export default function ReportsPage() {
         ['Concierge Revenue', Math.round(conciergeRevenue).toLocaleString('en-US')],
         ['Laundry Revenue', Math.round(laundryRevenue).toLocaleString('en-US')],
         ['Spa Revenue', Math.round(spaRevenue).toLocaleString('en-US')],
+        ['Restaurant Revenue', Math.round(restaurantRevenue).toLocaleString('en-US')],
+        ['Pool Revenue', Math.round(poolRevenue).toLocaleString('en-US')],
+        ['Fitness Revenue', Math.round(fitnessRevenue).toLocaleString('en-US')],
         ['Total Revenue', Math.round(totalRevenue).toLocaleString('en-US')],
         [],
         ['EXPENSES'],
@@ -468,6 +563,9 @@ export default function ReportsPage() {
     { name: 'Concierge Revenue', value: conciergeRevenue, fill: '#06b6d4' },
     { name: 'Laundry Revenue', value: laundryRevenue, fill: '#14b8a6' },
     { name: 'Spa Revenue', value: spaRevenue, fill: '#a855f7' },
+    { name: 'Restaurant Revenue', value: restaurantRevenue, fill: '#f97316' },
+    { name: 'Pool Revenue', value: poolRevenue, fill: '#0ea5e9' },
+    { name: 'Fitness Revenue', value: fitnessRevenue, fill: '#10b981' },
     { name: 'Expenses', value: totalExpenses, fill: '#ef4444' },
   ];
 
@@ -555,7 +653,7 @@ export default function ReportsPage() {
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)} | Room Service: {formatCurrency(roomServiceRevenue)} | Events: {formatCurrency(eventRevenue)} | Mini-bar: {formatCurrency(miniBarRevenue)} | Concierge: {formatCurrency(conciergeRevenue)} | Laundry: {formatCurrency(laundryRevenue)} | Spa: {formatCurrency(spaRevenue)}
+                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)} | Room Service: {formatCurrency(roomServiceRevenue)} | Events: {formatCurrency(eventRevenue)} | Mini-bar: {formatCurrency(miniBarRevenue)} | Concierge: {formatCurrency(conciergeRevenue)} | Laundry: {formatCurrency(laundryRevenue)} | Spa: {formatCurrency(spaRevenue)} | Restaurant: {formatCurrency(restaurantRevenue)} | Pool: {formatCurrency(poolRevenue)} | Fitness: {formatCurrency(fitnessRevenue)}
               </p>
             </CardContent>
           </Card>
@@ -697,6 +795,18 @@ export default function ReportsPage() {
                   <div className="flex justify-between">
                     <span>Spa Revenue</span>
                     <span className="font-medium">{formatCurrency(spaRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Restaurant Revenue</span>
+                    <span className="font-medium">{formatCurrency(restaurantRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Pool Revenue</span>
+                    <span className="font-medium">{formatCurrency(poolRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Fitness Revenue</span>
+                    <span className="font-medium">{formatCurrency(fitnessRevenue)}</span>
                   </div>
                   <div className="flex justify-between border-t pt-2 font-bold">
                     <span>Total Revenue</span>

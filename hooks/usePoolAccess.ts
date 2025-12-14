@@ -13,14 +13,18 @@ import {
   Timestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { PoolAccess } from '@/types';
+import { PoolAccess, PaymentMethod } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
+import { useBookings } from './useBookings';
+import { usePools } from './usePools';
 
 export const usePoolAccess = () => {
   const [accessRecords, setAccessRecords] = useState<PoolAccess[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { selectedHotel } = useHotelStore();
+  const { getBookingById, updateBooking } = useBookings();
+  const { getPoolById, updatePool } = usePools();
 
   const getAccessById = async (id: string): Promise<PoolAccess | null> => {
     if (!selectedHotel) return null;
@@ -63,6 +67,18 @@ export const usePoolAccess = () => {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+
+      // Update pool occupancy (increment by numberOfGuests)
+      if (accessData.poolId) {
+        const pool = await getPoolById(accessData.poolId);
+        if (pool) {
+          const newOccupancy = (pool.currentOccupancy || 0) + (accessData.numberOfGuests || 0);
+          await updatePool(accessData.poolId, {
+            currentOccupancy: Math.min(newOccupancy, pool.capacity), // Don't exceed capacity
+          });
+        }
+      }
+
       return docRef.id;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An error occurred';
@@ -101,7 +117,25 @@ export const usePoolAccess = () => {
   };
 
   const checkOut = async (id: string) => {
-    return updateAccess(id, { checkOutTime: new Date() });
+    // Get the access record to find pool and numberOfGuests
+    const access = await getAccessById(id);
+    if (!access) {
+      throw new Error('Access record not found');
+    }
+
+    // Update access with checkOutTime
+    await updateAccess(id, { checkOutTime: new Date() });
+
+    // Update pool occupancy (decrement by numberOfGuests)
+    if (access.poolId) {
+      const pool = await getPoolById(access.poolId);
+      if (pool) {
+        const newOccupancy = Math.max(0, (pool.currentOccupancy || 0) - (access.numberOfGuests || 0));
+        await updatePool(access.poolId, {
+          currentOccupancy: newOccupancy,
+        });
+      }
+    }
   };
 
   const deleteAccess = async (id: string) => {
@@ -111,7 +145,71 @@ export const usePoolAccess = () => {
     
     setError(null);
     try {
+      // Get the access record before deleting to update pool occupancy
+      const access = await getAccessById(id);
+      
       await deleteDoc(doc(db, 'hotels', selectedHotel.id, 'poolAccess', id));
+
+      // Update pool occupancy if access was active (no checkOutTime)
+      if (access && !access.checkOutTime && access.poolId) {
+        const pool = await getPoolById(access.poolId);
+        if (pool) {
+          const newOccupancy = Math.max(0, (pool.currentOccupancy || 0) - (access.numberOfGuests || 0));
+          await updatePool(access.poolId, {
+            currentOccupancy: newOccupancy,
+          });
+        }
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An error occurred';
+      setError(errorMessage);
+      throw err;
+    }
+  };
+
+  const processPayment = async (id: string, paymentMethod: PaymentMethod, bookingId?: string) => {
+    if (!selectedHotel) {
+      throw new Error('No hotel selected');
+    }
+
+    setError(null);
+    try {
+      // Get the current access record
+      const currentAccess = await getAccessById(id);
+      if (!currentAccess) {
+        throw new Error('Access record not found');
+      }
+
+      // Check if already paid
+      if (currentAccess.paid) {
+        throw new Error('Payment already processed');
+      }
+
+      const updateData: Record<string, unknown> = {
+        paymentMethod,
+        paid: true,
+        updatedAt: serverTimestamp(),
+      };
+
+      // If charging to room and bookingId provided, update booking balance
+      if (paymentMethod === 'charge_to_room' && bookingId) {
+        const booking = await getBookingById(bookingId);
+        if (booking) {
+          const price = currentAccess.price || 0;
+          await updateBooking(bookingId, {
+            balance: (booking.balance || 0) + price,
+            totalAmount: (booking.totalAmount || 0) + price,
+          });
+          // Also update the access record with the bookingId if not already set
+          if (!currentAccess.bookingId) {
+            updateData.bookingId = bookingId;
+          }
+        } else {
+          throw new Error('Booking not found');
+        }
+      }
+
+      await updateDoc(doc(db, 'hotels', selectedHotel.id, 'poolAccess', id), updateData);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An error occurred';
       setError(errorMessage);
@@ -167,5 +265,6 @@ export const usePoolAccess = () => {
     updateAccess,
     checkOut,
     deleteAccess,
+    processPayment,
   };
 };
