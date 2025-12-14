@@ -30,6 +30,7 @@ import { useBookings } from '@/hooks/useBookings';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { deleteField } from 'firebase/firestore';
 
 const reservationSchema = z.object({
   bookingId: z.string().optional(),
@@ -54,7 +55,7 @@ interface ReservationFormDialogProps {
 
 export function ReservationFormDialog({ open, onOpenChange, reservation }: ReservationFormDialogProps) {
   const { createReservation, updateReservation, loading } = useRestaurantReservations();
-  const { tables } = useRestaurantTables();
+  const { tables, updateTable } = useRestaurantTables();
   const { bookings } = useBookings();
   const { user } = useAuthStore();
 
@@ -138,15 +139,47 @@ export function ReservationFormDialog({ open, onOpenChange, reservation }: Reser
       };
 
       if (reservation) {
+        // Handle table status updates when updating a reservation
+        const oldTableId = reservation.tableId;
+        const newTableId = data.tableId || undefined;
+
+        // If table changed or was removed, update old table to available
+        if (oldTableId && oldTableId !== newTableId) {
+          await updateTable(oldTableId, {
+            status: 'available',
+            currentReservationId: deleteField(),
+          });
+        }
+
         await updateReservation(reservation.id, reservationData);
+
+        // If new table is assigned, update it to reserved
+        if (newTableId && newTableId !== oldTableId) {
+          await updateTable(newTableId, {
+            status: 'reserved',
+            currentReservationId: reservation.id,
+          });
+        }
+
         toast.success('Reservation updated successfully');
       } else {
-        await createReservation(reservationData);
+        // Create new reservation
+        const reservationId = await createReservation(reservationData);
+
+        // If table is assigned, update it to reserved
+        if (data.tableId) {
+          await updateTable(data.tableId, {
+            status: 'reserved',
+            currentReservationId: reservationId,
+          });
+        }
+
         toast.success('Reservation created successfully');
       }
       onOpenChange(false);
       reset();
-    } catch {
+    } catch (error) {
+      console.error('Reservation error:', error);
       toast.error(reservation ? 'Failed to update reservation' : 'Failed to create reservation');
     }
   };
@@ -164,12 +197,12 @@ export function ReservationFormDialog({ open, onOpenChange, reservation }: Reser
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="bookingId">Booking (Optional)</Label>
-            <Select value={bookingId || ''} onValueChange={(value) => setValue('bookingId', value || undefined)}>
+            <Select value={bookingId || 'none'} onValueChange={(value) => setValue('bookingId', value === 'none' ? undefined : value)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select booking" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">No Booking</SelectItem>
+                <SelectItem value="none">No Booking</SelectItem>
                 {bookings.filter(b => b.status === 'checked_in').map((booking) => (
                   <SelectItem key={booking.id} value={booking.id}>
                     {booking.guestDetails.name} - Room {booking.roomId}
@@ -241,12 +274,12 @@ export function ReservationFormDialog({ open, onOpenChange, reservation }: Reser
 
             <div className="space-y-2">
               <Label htmlFor="tableId">Table (Optional)</Label>
-              <Select value={tableId || ''} onValueChange={(value) => setValue('tableId', value || undefined)}>
+              <Select value={tableId || 'none'} onValueChange={(value) => setValue('tableId', value === 'none' ? undefined : value)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select table" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">No Table Assigned</SelectItem>
+                  <SelectItem value="none">No Table Assigned</SelectItem>
                   {availableTables.map((table) => (
                     <SelectItem key={table.id} value={table.id}>
                       {table.tableNumber} (Capacity: {table.capacity})

@@ -47,7 +47,6 @@ export const usePermissions = () => {
             spa: true,
             laundry: true,
             parking: true,
-            businessCenter: true,
           },
           finance: { access: true, expenses: true, reports: true },
           staff: true,

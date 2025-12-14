@@ -191,7 +191,6 @@ export const useCustomRoles = () => {
           spa: permissions.facilities?.spa || false,
           laundry: permissions.facilities?.laundry || false,
           parking: permissions.facilities?.parking || false,
-          businessCenter: permissions.facilities?.businessCenter || false,
         },
         finance: {
           access: permissions.finance?.access || false,
@@ -292,7 +291,6 @@ export const useCustomRoles = () => {
           spa: permissions.facilities?.spa || false,
           laundry: permissions.facilities?.laundry || false,
           parking: permissions.facilities?.parking || false,
-          businessCenter: permissions.facilities?.businessCenter || false,
         },
         finance: {
           access: permissions.finance?.access || false,

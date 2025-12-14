@@ -21,6 +21,8 @@ import { useEventBookings } from '@/hooks/useEventBookings';
 import { useExpenses } from '@/hooks/useExpenses';
 import { useMiniBarConsumption } from '@/hooks/useMiniBarConsumption';
 import { useConciergeRequests } from '@/hooks/useConciergeRequests';
+import { useLaundryServices } from '@/hooks/useLaundryServices';
+import { useSpaAppointments } from '@/hooks/useSpaAppointments';
 import { formatCurrency } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -33,6 +35,8 @@ export default function DashboardPage() {
   const { expenses } = useExpenses();
   const { consumptions } = useMiniBarConsumption();
   const { requests: conciergeRequests } = useConciergeRequests();
+  const { services: laundryServices } = useLaundryServices();
+  const { appointments: spaAppointments } = useSpaAppointments();
 
   // Calculate real-time statistics
   const stats = useMemo(() => {
@@ -144,7 +148,53 @@ export default function DashboardPage() {
         return sum;
       }, 0);
 
-    const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue;
+    // Laundry revenue:
+    // - Services with status === 'delivered'
+    // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
+    // - If paymentMethod === 'cash' or 'card': Count if paid === true
+    // - If no bookingId: Count if paid === true
+    const laundryRevenue = laundryServices
+      .filter(s => s.status === 'delivered')
+      .reduce((sum, s) => {
+        const serviceTotal = Number(s.total) || 0;
+        
+        // Skip if charged to room with bookingId (already counted in room revenue)
+        if (s.paymentMethod === 'charge_to_room' && s.bookingId) {
+          return sum;
+        }
+        
+        // Count if paid (cash/card) or no bookingId
+        if (s.paid || !s.bookingId) {
+          return sum + serviceTotal;
+        }
+        
+        return sum;
+      }, 0);
+
+    // Spa revenue:
+    // - Appointments with status === 'completed'
+    // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
+    // - If paymentMethod === 'cash' or 'card': Count if paid === true
+    // - If no bookingId: Count if paid === true
+    const spaRevenue = spaAppointments
+      .filter(a => a.status === 'completed')
+      .reduce((sum, a) => {
+        const appointmentTotal = Number(a.price) || 0;
+        
+        // Skip if charged to room with bookingId (already counted in room revenue)
+        if (a.paymentMethod === 'charge_to_room' && a.bookingId) {
+          return sum;
+        }
+        
+        // Count if paid (cash/card) or no bookingId
+        if (a.paid || !a.bookingId) {
+          return sum + appointmentTotal;
+        }
+        
+        return sum;
+      }, 0);
+
+    const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue;
 
     // Total expenses
     const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -181,6 +231,8 @@ export default function DashboardPage() {
       miniBarRevenue,
       eventRevenue,
       conciergeRevenue,
+      laundryRevenue,
+      spaRevenue,
       totalExpenses,
       netProfit,
       activeGuests,
@@ -190,7 +242,7 @@ export default function DashboardPage() {
       todayCheckIns,
       pendingOrders,
     };
-  }, [rooms, bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests]);
+  }, [rooms, bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments]);
 
   return (
     <DashboardLayout>
@@ -211,7 +263,7 @@ export default function DashboardPage() {
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)} | Room Service: {formatCurrency(stats.roomServiceRevenue)} | Events: {formatCurrency(stats.eventRevenue)} | Mini-bar: {formatCurrency(stats.miniBarRevenue)} | Concierge: {formatCurrency(stats.conciergeRevenue)}
+                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)} | Room Service: {formatCurrency(stats.roomServiceRevenue)} | Events: {formatCurrency(stats.eventRevenue)} | Mini-bar: {formatCurrency(stats.miniBarRevenue)} | Concierge: {formatCurrency(stats.conciergeRevenue)} | Laundry: {formatCurrency(stats.laundryRevenue)} | Spa: {formatCurrency(stats.spaRevenue)}
               </p>
             </CardContent>
           </Card>

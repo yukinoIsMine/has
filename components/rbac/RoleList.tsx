@@ -127,7 +127,6 @@ export function RoleList() {
       if (perms.facilities.spa) count++;
       if (perms.facilities.laundry) count++;
       if (perms.facilities.parking) count++;
-      if (perms.facilities.businessCenter) count++;
     }
 
     if (perms.finance?.access) {

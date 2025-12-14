@@ -596,18 +596,6 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
                 Parking
               </Label>
             </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox
-                id="facilities-businessCenter"
-                checked={isChecked(['facilities', 'businessCenter'])}
-                onCheckedChange={(checked) =>
-                  updatePermission(['facilities', 'businessCenter'], checked as boolean)
-                }
-              />
-              <Label htmlFor="facilities-businessCenter" className="cursor-pointer">
-                Business Center
-              </Label>
-            </div>
           </CardContent>
         )}
       </Card>

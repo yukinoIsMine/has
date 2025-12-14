@@ -51,7 +51,6 @@ const defaultPermissions: RolePermissions = {
     spa: false,
     laundry: false,
     parking: false,
-    businessCenter: false,
   },
   finance: { access: false, expenses: false, reports: false },
   staff: false,

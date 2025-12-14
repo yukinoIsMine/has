@@ -26,7 +26,6 @@ import {
   CalendarDays,
   Headphones,
   Car,
-  Monitor,
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
@@ -224,13 +223,6 @@ const navigationGroups: NavGroup[] = [
         icon: Car,
         module: 'facilities',
         submodule: 'parking',
-      },
-      {
-        title: 'Business Center',
-        href: '/dashboard/business-center',
-        icon: Monitor,
-        module: 'facilities',
-        submodule: 'businessCenter',
       },
     ],
   },

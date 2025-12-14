@@ -1304,27 +1304,6 @@ service cloud.firestore {
 
     }
 
-    
-
-    // ============================================
-
-    // BUSINESS CENTER SUBCOLLECTIONS
-
-    // ============================================
-
-    
-
-    // Business Center Usage
-
-    match /hotels/{hotelId}/businessCenterUsage/{usageId} {
-
-      allow read: if isAuthenticated() && belongsToHotel(hotelId);
-
-      allow create: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
-
-      allow delete: if isAuthenticated() && canManageHotel(hotelId);
-
-    }
 
     
 

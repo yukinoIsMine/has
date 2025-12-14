@@ -10,6 +10,7 @@ import {
   deleteDoc, 
   serverTimestamp,
   orderBy,
+  deleteField,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { ParkingSpace, ParkingStatus } from '@/types';
@@ -56,11 +57,20 @@ export const useParkingSpaces = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
-      await updateDoc(doc(db, 'hotels', selectedHotel.id, 'parkingSpaces', id), {
+      const { hotelId: _hotelId, currentVehicleId, ...rest } = data;
+      const updateData: Record<string, unknown> = {
         ...rest,
         updatedAt: serverTimestamp(),
-      });
+      };
+      
+      // Use deleteField to remove currentVehicleId if it's undefined
+      if (currentVehicleId === undefined) {
+        updateData.currentVehicleId = deleteField();
+      } else if (currentVehicleId !== null) {
+        updateData.currentVehicleId = currentVehicleId;
+      }
+      
+      await updateDoc(doc(db, 'hotels', selectedHotel.id, 'parkingSpaces', id), updateData);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
       throw err;

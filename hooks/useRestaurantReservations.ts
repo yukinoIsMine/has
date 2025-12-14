@@ -11,17 +11,20 @@ import {
   serverTimestamp,
   orderBy,
   Timestamp,
-  where
+  where,
+  deleteField
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { RestaurantReservation, ReservationStatus } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
+import { useRestaurantTables } from './useRestaurantTables';
 
 export const useRestaurantReservations = () => {
   const [reservations, setReservations] = useState<RestaurantReservation[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { selectedHotel } = useHotelStore();
+  const { updateTable } = useRestaurantTables();
 
   const getReservationById = async (id: string): Promise<RestaurantReservation | null> => {
     if (!selectedHotel) return null;
@@ -85,6 +88,20 @@ export const useRestaurantReservations = () => {
     
     setError(null);
     try {
+      // Check if status is being changed to 'completed' - need to update table status
+      const isCompleting = reservationData.status === 'completed';
+      let tableIdToUpdate: string | undefined;
+      let wasAlreadyCompleted = false;
+      
+      if (isCompleting) {
+        // Get current reservation to check tableId and current status
+        const currentReservation = await getReservationById(id);
+        wasAlreadyCompleted = currentReservation?.status === 'completed';
+        if (currentReservation?.tableId && !wasAlreadyCompleted) {
+          tableIdToUpdate = currentReservation.tableId;
+        }
+      }
+
       const { hotelId: _hotelId, ...dataWithoutHotelId } = reservationData;
       
       const updateData: Record<string, unknown> = {
@@ -109,6 +126,20 @@ export const useRestaurantReservations = () => {
       }
 
       await updateDoc(doc(db, 'hotels', selectedHotel.id, 'restaurantReservations', id), updateData);
+
+      // If status was changed to 'completed' (and wasn't already completed), update table status to available
+      if (isCompleting && tableIdToUpdate && !wasAlreadyCompleted) {
+        try {
+          await updateTable(tableIdToUpdate, {
+            status: 'available',
+            currentReservationId: deleteField(),
+          });
+          console.log(`Table ${tableIdToUpdate} status updated to available after completing reservation ${id}`);
+        } catch (tableError) {
+          console.error('Error updating table status after completing reservation:', tableError);
+          // Don't throw - reservation is already updated, just log the error
+        }
+      }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An error occurred';
       setError(errorMessage);
@@ -130,21 +161,74 @@ export const useRestaurantReservations = () => {
   };
 
   const seatReservation = async (id: string) => {
-    return updateReservation(id, { 
+    // Get the reservation to check if it has a tableId
+    const reservation = await getReservationById(id);
+    if (!reservation) {
+      throw new Error('Reservation not found');
+    }
+
+    // Update reservation status
+    await updateReservation(id, { 
       status: 'seated',
       seatedAt: new Date(),
     });
+
+    // If reservation has a table, update table status to occupied
+    if (reservation.tableId) {
+      await updateTable(reservation.tableId, {
+        status: 'occupied',
+      });
+    }
   };
 
   const completeReservation = async (id: string) => {
-    return updateReservation(id, { 
+    // Get the reservation to check if it has a tableId
+    const reservation = await getReservationById(id);
+    if (!reservation) {
+      throw new Error('Reservation not found');
+    }
+
+    // Store tableId before updating reservation
+    const tableId = reservation.tableId;
+
+    // Update reservation status
+    await updateReservation(id, { 
       status: 'completed',
       completedAt: new Date(),
     });
+
+    // If reservation has a table, update table status to available
+    // This ensures the table is freed up when reservation is completed
+    if (tableId) {
+      try {
+        await updateTable(tableId, {
+          status: 'available',
+          currentReservationId: deleteField(),
+        });
+      } catch (tableError) {
+        console.error('Error updating table status after completing reservation:', tableError);
+        // Don't throw - reservation is already updated, just log the error
+      }
+    }
   };
 
   const cancelReservation = async (id: string) => {
-    return updateReservationStatus(id, 'cancelled');
+    // Get the reservation to check if it has a tableId
+    const reservation = await getReservationById(id);
+    if (!reservation) {
+      throw new Error('Reservation not found');
+    }
+
+    // Update reservation status
+    await updateReservationStatus(id, 'cancelled');
+
+    // If reservation has a table, update table status to available
+    if (reservation.tableId) {
+      await updateTable(reservation.tableId, {
+        status: 'available',
+        currentReservationId: deleteField(),
+      });
+    }
   };
 
   const deleteReservation = async (id: string) => {
@@ -154,6 +238,18 @@ export const useRestaurantReservations = () => {
     
     setError(null);
     try {
+      // Get the reservation to check if it has a tableId
+      const reservation = await getReservationById(id);
+      
+      // If reservation has a table, update table status to available before deleting
+      if (reservation?.tableId) {
+        await updateTable(reservation.tableId, {
+          status: 'available',
+          currentReservationId: deleteField(),
+        });
+      }
+
+      // Delete the reservation
       await deleteDoc(doc(db, 'hotels', selectedHotel.id, 'restaurantReservations', id));
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An error occurred';

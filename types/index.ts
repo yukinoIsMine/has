@@ -43,7 +43,6 @@ export interface RolePermissions {
     spa: boolean;
     laundry: boolean;
     parking: boolean;
-    businessCenter: boolean;
   };
   finance: {
     access: boolean;
@@ -730,6 +729,7 @@ export interface SpaAppointment {
   medicalNotes?: string; // Allergies, injuries, etc.
   paymentMethod: PaymentMethod;
   paid: boolean;
+  completedAt?: Date;
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
@@ -985,23 +985,3 @@ export interface ParkingRecord {
   updatedAt: Date;
 }
 
-// Business Center Types
-export type BusinessCenterServiceType = 'computer_access' | 'printing' | 'fax' | 'scanning' | 'photocopy' | 'workspace';
-
-export interface BusinessCenterUsage {
-  id: string;
-  hotelId: string;
-  bookingId?: string;
-  roomNumber?: string;
-  guestName: string;
-  serviceType: BusinessCenterServiceType;
-  description: string; // e.g., "Print 10 pages", "Computer access 2 hours"
-  quantity?: number; // Pages, hours, etc.
-  unitPrice: number;
-  total: number;
-  usageDate: Date;
-  paid: boolean;
-  paymentMethod?: PaymentMethod;
-  recordedBy: string;
-  createdAt: Date;
-}

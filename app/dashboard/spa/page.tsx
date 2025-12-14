@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Edit, Trash2, Sparkles, Search } from 'lucide-react';
+import { Plus, Edit, Trash2, Sparkles, Search, DollarSign } from 'lucide-react';
 import { useSpaTreatments } from '@/hooks/useSpaTreatments';
 import { useSpaAppointments } from '@/hooks/useSpaAppointments';
 import { SpaTreatment, SpaAppointment, AppointmentStatus } from '@/types';
@@ -31,6 +31,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { TreatmentFormDialog } from '@/components/spa/TreatmentFormDialog';
+import { AppointmentFormDialog } from '@/components/spa/AppointmentFormDialog';
 
 export default function SpaPage() {
   const { treatments, loading: treatmentsLoading, deleteTreatment } = useSpaTreatments();
@@ -39,6 +41,10 @@ export default function SpaPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<{ type: 'treatment' | 'appointment', id: string } | null>(null);
+  const [treatmentDialogOpen, setTreatmentDialogOpen] = useState(false);
+  const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
+  const [selectedTreatment, setSelectedTreatment] = useState<SpaTreatment | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<SpaAppointment | null>(null);
 
   const handleDelete = async () => {
     if (!itemToDelete) return;
@@ -60,6 +66,27 @@ export default function SpaPage() {
   const filteredTreatments = treatments.filter(t => t.name.toLowerCase().includes(searchQuery.toLowerCase()));
   const filteredAppointments = appointments.filter(a => a.guestName.toLowerCase().includes(searchQuery.toLowerCase()));
 
+  // Calculate spa revenue
+  const spaRevenue = useMemo(() => {
+    return appointments
+      .filter(a => a.status === 'completed')
+      .reduce((sum, a) => {
+        const appointmentTotal = Number(a.price) || 0;
+        
+        // Skip if charged to room with bookingId (already counted in room revenue)
+        if (a.paymentMethod === 'charge_to_room' && a.bookingId) {
+          return sum;
+        }
+        
+        // Count if paid (cash/card) or no bookingId
+        if (a.paid || !a.bookingId) {
+          return sum + appointmentTotal;
+        }
+        
+        return sum;
+      }, 0);
+  }, [appointments]);
+
   const stats = {
     totalTreatments: treatments.length,
     activeTreatments: treatments.filter(t => t.isActive).length,
@@ -69,6 +96,65 @@ export default function SpaPage() {
       const apptDate = new Date(a.appointmentDate);
       return apptDate.toDateString() === today.toDateString();
     }).length,
+    spaRevenue,
+  };
+
+  const getStatusBadgeVariant = (status: AppointmentStatus) => {
+    switch (status) {
+      case 'scheduled':
+        return 'outline';
+      case 'confirmed':
+        return 'default';
+      case 'in_progress':
+        return 'secondary';
+      case 'completed':
+        return 'default';
+      case 'cancelled':
+        return 'destructive';
+      case 'no_show':
+        return 'secondary';
+      default:
+        return 'outline';
+    }
+  };
+
+  const getStatusBadgeColor = (status: AppointmentStatus) => {
+    switch (status) {
+      case 'scheduled':
+        return 'bg-gray-100 text-gray-800';
+      case 'confirmed':
+        return 'bg-blue-100 text-blue-800';
+      case 'in_progress':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'completed':
+        return 'bg-green-100 text-green-800';
+      case 'cancelled':
+        return 'bg-red-100 text-red-800';
+      case 'no_show':
+        return 'bg-gray-100 text-gray-800';
+      default:
+        return '';
+    }
+  };
+
+  const handleEditTreatment = (treatment: SpaTreatment) => {
+    setSelectedTreatment(treatment);
+    setTreatmentDialogOpen(true);
+  };
+
+  const handleAddTreatment = () => {
+    setSelectedTreatment(null);
+    setTreatmentDialogOpen(true);
+  };
+
+  const handleEditAppointment = (appointment: SpaAppointment) => {
+    setSelectedAppointment(appointment);
+    setAppointmentDialogOpen(true);
+  };
+
+  const handleAddAppointment = () => {
+    setSelectedAppointment(null);
+    setAppointmentDialogOpen(true);
   };
 
   return (
@@ -79,7 +165,7 @@ export default function SpaPage() {
           <p className="text-gray-600 mt-1">Manage treatments and appointments</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-gray-600">Treatments</CardTitle>
@@ -112,6 +198,15 @@ export default function SpaPage() {
               <div className="text-2xl font-bold text-blue-600">{stats.todayAppointments}</div>
             </CardContent>
           </Card>
+          <Card>
+            <CardHeader className="pb-3 flex flex-row items-center justify-between">
+              <CardTitle className="text-sm font-medium text-gray-600">Spa Revenue</CardTitle>
+              <DollarSign className="h-4 w-4 text-gray-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.spaRevenue)}</div>
+            </CardContent>
+          </Card>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -135,7 +230,7 @@ export default function SpaPage() {
                         className="pl-10 w-64"
                       />
                     </div>
-                    <Button>
+                    <Button onClick={handleAddTreatment}>
                       <Plus className="h-4 w-4 mr-2" />
                       Add Treatment
                     </Button>
@@ -176,7 +271,11 @@ export default function SpaPage() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
-                              <Button variant="outline" size="sm">
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => handleEditTreatment(treatment)}
+                              >
                                 <Edit className="h-3 w-3 mr-1" />
                                 Edit
                               </Button>
@@ -217,7 +316,7 @@ export default function SpaPage() {
                         className="pl-10 w-64"
                       />
                     </div>
-                    <Button>
+                    <Button onClick={handleAddAppointment}>
                       <Plus className="h-4 w-4 mr-2" />
                       New Appointment
                     </Button>
@@ -239,6 +338,7 @@ export default function SpaPage() {
                         <TableHead>Treatment</TableHead>
                         <TableHead>Date & Time</TableHead>
                         <TableHead>Price</TableHead>
+                        <TableHead>Payment</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>
@@ -253,10 +353,34 @@ export default function SpaPage() {
                           </TableCell>
                           <TableCell>{formatCurrency(appointment.price)}</TableCell>
                           <TableCell>
-                            <Badge variant="outline">{appointment.status}</Badge>
+                            <div className="space-y-1">
+                              <Badge variant="outline" className="text-xs">
+                                {appointment.paymentMethod === 'charge_to_room' ? 'Charge to Room' : 
+                                 appointment.paymentMethod === 'cash' ? 'Cash' : 'Card'}
+                              </Badge>
+                              {appointment.paid && (
+                                <div className="text-xs text-green-600 font-medium">Paid</div>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant={getStatusBadgeVariant(appointment.status)}
+                              className={getStatusBadgeColor(appointment.status)}
+                            >
+                              {appointment.status.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                            </Badge>
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
+                              <Button 
+                                variant="outline" 
+                                size="sm"
+                                onClick={() => handleEditAppointment(appointment)}
+                              >
+                                <Edit className="h-3 w-3 mr-1" />
+                                Edit
+                              </Button>
                               {appointment.status === 'scheduled' && (
                                 <Button variant="outline" size="sm" onClick={() => updateAppointmentStatus(appointment.id, 'confirmed')}>
                                   Confirm
@@ -284,6 +408,24 @@ export default function SpaPage() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <TreatmentFormDialog
+        open={treatmentDialogOpen}
+        onOpenChange={(open) => {
+          setTreatmentDialogOpen(open);
+          if (!open) setSelectedTreatment(null);
+        }}
+        treatment={selectedTreatment}
+      />
+
+      <AppointmentFormDialog
+        open={appointmentDialogOpen}
+        onOpenChange={(open) => {
+          setAppointmentDialogOpen(open);
+          if (!open) setSelectedAppointment(null);
+        }}
+        appointment={selectedAppointment}
+      />
 
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>

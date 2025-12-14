@@ -171,12 +171,12 @@ export function PoolAccessDialog({ open, onOpenChange, access }: PoolAccessDialo
 
           <div className="space-y-2">
             <Label htmlFor="bookingId">Booking (Optional)</Label>
-            <Select value={bookingId || ''} onValueChange={(value) => setValue('bookingId', value || undefined)}>
+            <Select value={bookingId || 'none'} onValueChange={(value) => setValue('bookingId', value === 'none' ? undefined : value)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select booking" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">No Booking</SelectItem>
+                <SelectItem value="none">No Booking</SelectItem>
                 {bookings.filter(b => b.status === 'checked_in').map((booking) => (
                   <SelectItem key={booking.id} value={booking.id}>
                     {booking.guestDetails.name} - Room {booking.roomId}

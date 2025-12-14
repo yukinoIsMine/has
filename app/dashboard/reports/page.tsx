@@ -21,6 +21,8 @@ import { useEventBookings } from '@/hooks/useEventBookings';
 import { useExpenses } from '@/hooks/useExpenses';
 import { useMiniBarConsumption } from '@/hooks/useMiniBarConsumption';
 import { useConciergeRequests } from '@/hooks/useConciergeRequests';
+import { useLaundryServices } from '@/hooks/useLaundryServices';
+import { useSpaAppointments } from '@/hooks/useSpaAppointments';
 import { formatCurrency } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -45,6 +47,8 @@ export default function ReportsPage() {
   const { expenses } = useExpenses();
   const { consumptions } = useMiniBarConsumption();
   const { requests: conciergeRequests } = useConciergeRequests();
+  const { services: laundryServices } = useLaundryServices();
+  const { appointments: spaAppointments } = useSpaAppointments();
   
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -147,8 +151,30 @@ export default function ReportsPage() {
         const date = r.createdAt;
         return date >= start && date <= end;
       }),
+      laundryServices: laundryServices.filter(s => {
+        // For laundry services, filter by deliveredAt date (when revenue is recognized)
+        // If not delivered yet, filter by createdAt
+        if (s.status === 'delivered' && s.deliveredAt) {
+          const date = s.deliveredAt;
+          return date >= start && date <= end;
+        }
+        // Not delivered - filter by creation date
+        const date = s.createdAt;
+        return date >= start && date <= end;
+      }),
+      spaAppointments: spaAppointments.filter(a => {
+        // For spa appointments, filter by completedAt date (when revenue is recognized)
+        // If not completed yet, filter by createdAt
+        if (a.status === 'completed' && a.completedAt) {
+          const date = a.completedAt;
+          return date >= start && date <= end;
+        }
+        // Not completed - filter by creation date
+        const date = a.createdAt;
+        return date >= start && date <= end;
+      }),
     };
-  }, [bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, startDate, endDate]);
+  }, [bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments, startDate, endDate]);
 
   // Calculate revenue with proper recognition logic
   // Create booking lookup map for efficient status checking
@@ -262,7 +288,53 @@ export default function ReportsPage() {
       return sum;
     }, 0);
 
-  const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue;
+  // Laundry revenue:
+  // - Services with status === 'delivered'
+  // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
+  // - If paymentMethod === 'cash' or 'card': Count if paid === true
+  // - If no bookingId: Count if paid === true
+  const laundryRevenue = filteredData.laundryServices
+    .filter(s => s.status === 'delivered')
+    .reduce((sum, s) => {
+      const serviceTotal = Number(s.total) || 0;
+      
+      // Skip if charged to room with bookingId (already counted in room revenue)
+      if (s.paymentMethod === 'charge_to_room' && s.bookingId) {
+        return sum;
+      }
+      
+      // Count if paid (cash/card) or no bookingId
+      if (s.paid || !s.bookingId) {
+        return sum + serviceTotal;
+      }
+      
+      return sum;
+    }, 0);
+
+  // Spa revenue:
+  // - Appointments with status === 'completed'
+  // - If paymentMethod === 'charge_to_room' and bookingId exists: DON'T count (already in booking.totalAmount)
+  // - If paymentMethod === 'cash' or 'card': Count if paid === true
+  // - If no bookingId: Count if paid === true
+  const spaRevenue = filteredData.spaAppointments
+    .filter(a => a.status === 'completed')
+    .reduce((sum, a) => {
+      const appointmentTotal = Number(a.price) || 0;
+      
+      // Skip if charged to room with bookingId (already counted in room revenue)
+      if (a.paymentMethod === 'charge_to_room' && a.bookingId) {
+        return sum;
+      }
+      
+      // Count if paid (cash/card) or no bookingId
+      if (a.paid || !a.bookingId) {
+        return sum + appointmentTotal;
+      }
+      
+      return sum;
+    }, 0);
+
+  const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue;
 
   // Calculate expenses
   const totalExpenses = filteredData.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -286,6 +358,8 @@ export default function ReportsPage() {
         ['Event Revenue', Math.round(eventRevenue).toLocaleString('en-US')],
         ['Mini-bar Revenue', Math.round(miniBarRevenue).toLocaleString('en-US')],
         ['Concierge Revenue', Math.round(conciergeRevenue).toLocaleString('en-US')],
+        ['Laundry Revenue', Math.round(laundryRevenue).toLocaleString('en-US')],
+        ['Spa Revenue', Math.round(spaRevenue).toLocaleString('en-US')],
         ['Total Revenue', Math.round(totalRevenue).toLocaleString('en-US')],
         [],
         ['EXPENSES'],
@@ -392,6 +466,8 @@ export default function ReportsPage() {
     { name: 'Event Revenue', value: eventRevenue, fill: '#ec4899' },
     { name: 'Mini-bar Revenue', value: miniBarRevenue, fill: '#8b5cf6' },
     { name: 'Concierge Revenue', value: conciergeRevenue, fill: '#06b6d4' },
+    { name: 'Laundry Revenue', value: laundryRevenue, fill: '#14b8a6' },
+    { name: 'Spa Revenue', value: spaRevenue, fill: '#a855f7' },
     { name: 'Expenses', value: totalExpenses, fill: '#ef4444' },
   ];
 
@@ -479,7 +555,7 @@ export default function ReportsPage() {
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)} | Room Service: {formatCurrency(roomServiceRevenue)} | Events: {formatCurrency(eventRevenue)} | Mini-bar: {formatCurrency(miniBarRevenue)} | Concierge: {formatCurrency(conciergeRevenue)}
+                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)} | Room Service: {formatCurrency(roomServiceRevenue)} | Events: {formatCurrency(eventRevenue)} | Mini-bar: {formatCurrency(miniBarRevenue)} | Concierge: {formatCurrency(conciergeRevenue)} | Laundry: {formatCurrency(laundryRevenue)} | Spa: {formatCurrency(spaRevenue)}
               </p>
             </CardContent>
           </Card>
@@ -613,6 +689,14 @@ export default function ReportsPage() {
                   <div className="flex justify-between">
                     <span>Concierge Revenue</span>
                     <span className="font-medium">{formatCurrency(conciergeRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Laundry Revenue</span>
+                    <span className="font-medium">{formatCurrency(laundryRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Spa Revenue</span>
+                    <span className="font-medium">{formatCurrency(spaRevenue)}</span>
                   </div>
                   <div className="flex justify-between border-t pt-2 font-bold">
                     <span>Total Revenue</span>
