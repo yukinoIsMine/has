@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -42,43 +42,39 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
   const [po, setPO] = useState<PurchaseOrder | null>(null);
   const [invoiceTotal, setInvoiceTotal] = useState<number | undefined>();
   const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [invoiceInputValue, setInvoiceInputValue] = useState<string>(''); // Raw input string
   const [matchStatus, setMatchStatus] = useState<'pending' | 'matched' | 'mismatched'>('pending');
   const [discrepancies, setDiscrepancies] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const invoiceTotalRef = useRef<number | undefined>(invoiceTotal);
 
-  useEffect(() => {
-    if (goodsReceipt) {
-      loadPurchaseOrder();
-      setInvoiceTotal(undefined);
-      setInvoiceNumber('');
-      setMatchStatus('pending');
-      setDiscrepancies([]);
-    }
-  }, [goodsReceipt]);
-
-  const loadPurchaseOrder = async () => {
-    if (!goodsReceipt) return;
-    try {
-      const purchaseOrder = await getPurchaseOrderById(goodsReceipt.purchaseOrderId);
-      if (purchaseOrder) {
-        setPO(purchaseOrder);
-        performMatch(purchaseOrder);
-      }
-    } catch (err) {
-      console.error('Error loading purchase order:', err);
-    }
-  };
-
-  const performMatch = (purchaseOrder: PurchaseOrder) => {
+  const performMatch = useCallback((purchaseOrder: PurchaseOrder) => {
     if (!goodsReceipt) return;
 
+    // Always use the latest invoiceTotal from ref to avoid stale closures
+    const currentInvoiceTotal = invoiceTotalRef.current;
+    
+    console.log('performMatch called with:', {
+      currentInvoiceTotal,
+      invoiceTotalFromState: invoiceTotal,
+      invoiceTotalRefCurrent: invoiceTotalRef.current,
+      grnTotal: goodsReceipt.totalAmount,
+      poTotal: purchaseOrder.total
+    });
+    
+    // Update ref if it's out of sync (safety check)
+    if (invoiceTotalRef.current !== invoiceTotal) {
+      invoiceTotalRef.current = invoiceTotal;
+    }
+    
     const newDiscrepancies: string[] = [];
     let itemsMatch = true;
     let quantitiesMatch = true;
     let pricesMatch = true;
 
     // Compare GRN with PO
-    if (Math.abs(goodsReceipt.totalAmount - purchaseOrder.total) > 0.01) {
+    const grnPoDiff = Math.abs(goodsReceipt.totalAmount - purchaseOrder.total);
+    if (grnPoDiff > 0.01) {
       pricesMatch = false;
       newDiscrepancies.push(
         `Total amount mismatch: GRN (${formatCurrency(goodsReceipt.totalAmount)}) vs PO (${formatCurrency(purchaseOrder.total)})`
@@ -102,31 +98,128 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
       }
     }
 
-    // Compare with invoice if provided
-    if (invoiceTotal !== undefined) {
-      if (Math.abs(goodsReceipt.totalAmount - invoiceTotal) > 0.01) {
+    // Compare with invoice if provided - use currentInvoiceTotal from function parameter
+    if (currentInvoiceTotal !== undefined && !isNaN(currentInvoiceTotal) && isFinite(currentInvoiceTotal)) {
+      // Ensure we're comparing the actual numeric values, not formatted strings
+      // Force conversion to numbers to avoid any string comparison issues
+      const grnAmount = typeof goodsReceipt.totalAmount === 'number' 
+        ? goodsReceipt.totalAmount 
+        : Number(goodsReceipt.totalAmount) || 0;
+      const poAmount = typeof purchaseOrder.total === 'number'
+        ? purchaseOrder.total
+        : Number(purchaseOrder.total) || 0;
+      const invoiceAmount = typeof currentInvoiceTotal === 'number'
+        ? currentInvoiceTotal
+        : Number(currentInvoiceTotal) || 0;
+      
+      // Debug logging to help identify the issue
+      console.log('Three-way match comparison:', {
+        grnAmount,
+        poAmount,
+        invoiceAmount,
+        currentInvoiceTotal,
+        invoiceTotalFromState: invoiceTotal,
+        invoiceTotalType: typeof currentInvoiceTotal,
+        grnAmountType: typeof goodsReceipt.totalAmount,
+        poAmountType: typeof purchaseOrder.total,
+        grnInvoiceDiff: Math.abs(grnAmount - invoiceAmount),
+        poInvoiceDiff: Math.abs(poAmount - invoiceAmount),
+        formattedGRN: formatCurrency(grnAmount),
+        formattedPO: formatCurrency(poAmount),
+        formattedInvoice: formatCurrency(invoiceAmount),
+        willAddDiscrepancy: Math.abs(grnAmount - invoiceAmount) > 0.01 || Math.abs(poAmount - invoiceAmount) > 0.01
+      });
+      
+      const grnInvoiceDiff = Math.abs(grnAmount - invoiceAmount);
+      if (grnInvoiceDiff > 0.01) {
         pricesMatch = false;
         newDiscrepancies.push(
-          `Total amount mismatch: GRN (${formatCurrency(goodsReceipt.totalAmount)}) vs Invoice (${formatCurrency(invoiceTotal)})`
+          `Total amount mismatch: GRN (${formatCurrency(grnAmount)}) vs Invoice (${formatCurrency(invoiceAmount)})`
+        );
+      }
+      
+      // Also compare PO with Invoice
+      const poInvoiceDiff = Math.abs(poAmount - invoiceAmount);
+      if (poInvoiceDiff > 0.01) {
+        pricesMatch = false;
+        newDiscrepancies.push(
+          `Total amount mismatch: PO (${formatCurrency(poAmount)}) vs Invoice (${formatCurrency(invoiceAmount)})`
         );
       }
     }
 
     const status = newDiscrepancies.length === 0 ? 'matched' : 'mismatched';
+    
+    console.log('Setting match status:', {
+      status,
+      discrepancies: newDiscrepancies,
+      currentInvoiceTotal
+    });
+    
     setMatchStatus(status);
     setDiscrepancies(newDiscrepancies);
+  }, [goodsReceipt]);
+
+  const loadPurchaseOrder = async () => {
+    if (!goodsReceipt) return;
+    try {
+      const purchaseOrder = await getPurchaseOrderById(goodsReceipt.purchaseOrderId);
+      if (purchaseOrder) {
+        setPO(purchaseOrder);
+        // Don't call performMatch here - let useEffect handle it
+      }
+    } catch (err) {
+      console.error('Error loading purchase order:', err);
+    }
   };
+
+  useEffect(() => {
+    if (goodsReceipt) {
+      loadPurchaseOrder();
+      setInvoiceTotal(undefined);
+      setInvoiceNumber('');
+      setInvoiceInputValue('');
+      setMatchStatus('pending');
+      setDiscrepancies([]);
+    }
+  }, [goodsReceipt]);
+
+  // Update ref when invoiceTotal changes
+  useEffect(() => {
+    invoiceTotalRef.current = invoiceTotal;
+  }, [invoiceTotal]);
+
+  // Re-run match when invoiceTotal or po changes
+  useEffect(() => {
+    if (po && goodsReceipt) {
+      // Use a small delay to ensure state is fully updated
+      const timer = setTimeout(() => {
+        performMatch(po);
+      }, 10);
+      return () => clearTimeout(timer);
+    }
+  }, [invoiceTotal, po, goodsReceipt, performMatch]);
 
   const handleMatch = async () => {
     if (!goodsReceipt || !po) return;
 
+    // Validate invoice total if provided
+    if (invoiceTotal !== undefined) {
+      if (isNaN(invoiceTotal) || invoiceTotal < 0) {
+        toast.error('Please enter a valid invoice amount');
+        return;
+      }
+    }
+
     try {
       setLoading(true);
       await performThreeWayMatch(goodsReceipt.id, po.total, invoiceTotal);
-      toast.success('Three-way match performed');
+      toast.success('Three-way match performed successfully');
+      onOpenChange(false);
       onSuccess?.();
-    } catch {
-      toast.error('Failed to perform three-way match');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to perform three-way match: ${errorMessage}`);
     } finally {
       setLoading(false);
     }
@@ -165,18 +258,86 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
                   onChange={(e) => setInvoiceNumber(e.target.value)}
                 />
                 <Input
-                  type="number"
-                  step="0.01"
-                  placeholder="Invoice Total"
-                  value={invoiceTotal || ''}
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Invoice Total (e.g., 50000 or 50,000)"
+                  value={invoiceInputValue}
                   onChange={(e) => {
-                    const value = e.target.value ? parseFloat(e.target.value) : undefined;
-                    setInvoiceTotal(value);
-                    if (value !== undefined && po) {
-                      performMatch(po);
+                    const rawInput = e.target.value;
+                    
+                    // Only allow digits, commas, and single decimal point
+                    const sanitized = rawInput.replace(/[^\d,.]/g, '');
+                    
+                    // Store the sanitized input
+                    setInvoiceInputValue(sanitized);
+                    
+                    // Remove all commas and spaces, then parse
+                    const cleanedValue = sanitized.replace(/,/g, '').replace(/\s/g, '').trim();
+                    
+                    if (cleanedValue === '' || cleanedValue === '.') {
+                      setInvoiceTotal(undefined);
+                      if (po) {
+                        performMatch(po);
+                      }
+                      return;
+                    }
+                    
+                    // Parse the cleaned value - use Number instead of parseFloat for more reliable parsing
+                    const value = Number(cleanedValue);
+                    
+                    console.log('Invoice input parsing:', {
+                      rawInput,
+                      sanitized,
+                      cleanedValue,
+                      parsedValue: value,
+                      isValid: !isNaN(value) && isFinite(value) && value >= 0
+                    });
+                    
+                    if (!isNaN(value) && isFinite(value) && value >= 0) {
+                      // Only update the numeric value if valid
+                      console.log('Setting invoiceTotal to:', value);
+                      setInvoiceTotal(value);
+                      // performMatch will be called via useEffect when invoiceTotal changes
+                    } else {
+                      // Invalid input - clear the numeric value
+                      setInvoiceTotal(undefined);
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const cleanedValue = e.target.value.replace(/,/g, '').replace(/\s/g, '').trim();
+                    if (cleanedValue === '' || cleanedValue === '.') {
+                      setInvoiceTotal(undefined);
+                      setInvoiceInputValue('');
+                      return;
+                    }
+                    const value = Number(cleanedValue);
+                    if (isNaN(value) || !isFinite(value) || value < 0) {
+                      toast.error('Please enter a valid number');
+                      setInvoiceTotal(undefined);
+                      setInvoiceInputValue('');
+                    } else {
+                      // Ensure the numeric value is set correctly first
+                      setInvoiceTotal(value);
+                      console.log('On blur - setting invoiceTotal to:', value);
+                      // Format the input value on blur for better UX
+                      setInvoiceInputValue(value.toLocaleString('en-US'));
+                      // performMatch will be called via useEffect when invoiceTotal changes
                     }
                   }}
                 />
+                {invoiceTotal !== undefined && (
+                  <div className="text-xs text-gray-600 mt-1 space-y-1">
+                    <p className="font-semibold">
+                      Entered: {formatCurrency(invoiceTotal)} 
+                    </p>
+                    <div className="font-mono text-xs bg-gray-100 p-1 rounded space-y-1">
+                      <p>Stored numeric: {invoiceTotal}</p>
+                      <p>Type: {typeof invoiceTotal}</p>
+                      <p>Input string: "{invoiceInputValue}"</p>
+                      <p>Parsed from input: {Number(invoiceInputValue.replace(/,/g, ''))}</p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -201,6 +362,24 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
                 </>
               )}
             </div>
+            {invoiceTotal !== undefined && (
+              <div className="text-xs text-gray-500 mt-1 space-y-1 bg-blue-50 p-2 rounded">
+                <p className="font-semibold">
+                  Comparing: GRN ({formatCurrency(goodsReceipt.totalAmount)}) = PO ({formatCurrency(po.total)}) = Invoice ({formatCurrency(invoiceTotal)})
+                </p>
+                <div className="font-mono text-xs space-y-1 mt-1">
+                  <p>Raw GRN: {goodsReceipt.totalAmount} (type: {typeof goodsReceipt.totalAmount})</p>
+                  <p>Raw PO: {po.total} (type: {typeof po.total})</p>
+                  <p>Raw Invoice: {invoiceTotal} (type: {typeof invoiceTotal})</p>
+                  <p className="font-bold text-red-600">
+                    Difference GRN-Invoice: {Math.abs(Number(goodsReceipt.totalAmount) - Number(invoiceTotal))}
+                  </p>
+                  <p className="font-bold text-red-600">
+                    Difference PO-Invoice: {Math.abs(Number(po.total) - Number(invoiceTotal))}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {discrepancies.length > 0 && (

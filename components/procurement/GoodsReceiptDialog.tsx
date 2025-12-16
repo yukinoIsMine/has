@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -54,6 +54,37 @@ export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseO
   const [qualityNotes, setQualityNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const loadPurchaseOrder = useCallback(async () => {
+    const poId = purchaseOrderId || (goodsReceipt?.purchaseOrderId);
+    if (!poId) return;
+    try {
+      const purchaseOrder = await getPurchaseOrderById(poId);
+      if (purchaseOrder) {
+        setPO(purchaseOrder);
+        // Initialize GRN items from PO only if creating new GRN
+        if (!goodsReceipt) {
+          setGrnItems(
+            purchaseOrder.items.map(item => ({
+              productId: item.productId,
+              productName: item.productName,
+              orderedQuantity: item.quantity,
+              deliveredQuantity: item.quantity,
+              unit: item.unit || 'units',
+              unitPrice: item.unitPrice,
+              totalPrice: item.totalPrice,
+            }))
+          );
+        }
+      } else {
+        toast.error('Purchase order not found');
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      console.error('Error loading purchase order:', err);
+      toast.error(`Failed to load purchase order: ${errorMessage}`);
+    }
+  }, [purchaseOrderId, goodsReceipt, getPurchaseOrderById]);
+
   useEffect(() => {
     if (purchaseOrderId && !goodsReceipt) {
       loadPurchaseOrder();
@@ -63,32 +94,12 @@ export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseO
       setGrnItems(goodsReceipt.items);
       setQualityStatus(goodsReceipt.qualityInspectionStatus);
       setQualityNotes(goodsReceipt.qualityInspectionNotes || '');
-    }
-  }, [purchaseOrderId, goodsReceipt]);
-
-  const loadPurchaseOrder = async () => {
-    if (!purchaseOrderId) return;
-    try {
-      const purchaseOrder = await getPurchaseOrderById(purchaseOrderId);
-      if (purchaseOrder) {
-        setPO(purchaseOrder);
-        // Initialize GRN items from PO
-        setGrnItems(
-          purchaseOrder.items.map(item => ({
-            productId: item.productId,
-            productName: item.productName,
-            orderedQuantity: item.quantity,
-            deliveredQuantity: item.quantity,
-            unit: item.unit || 'units',
-            unitPrice: item.unitPrice,
-            totalPrice: item.totalPrice,
-          }))
-        );
+      // Load PO if we have the purchaseOrderId from GRN
+      if (goodsReceipt.purchaseOrderId && !po) {
+        loadPurchaseOrder();
       }
-    } catch (err) {
-      console.error('Error loading purchase order:', err);
     }
-  };
+  }, [purchaseOrderId, goodsReceipt, loadPurchaseOrder, po]);
 
   const handleItemQuantityChange = (index: number, quantity: number) => {
     const newItems = [...grnItems];
@@ -103,8 +114,9 @@ export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseO
       await performQualityInspection(goodsReceipt.id, qualityStatus, qualityNotes);
       toast.success('Quality inspection updated');
       onSuccess?.();
-    } catch {
-      toast.error('Failed to update quality inspection');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to update quality inspection: ${errorMessage}`);
     }
   };
 
@@ -116,30 +128,36 @@ export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseO
       toast.success('Goods receipt approved and stock updated');
       onOpenChange(false);
       onSuccess?.();
-    } catch {
-      toast.error('Failed to approve goods receipt');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to approve goods receipt: ${errorMessage}`);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleCreate = async () => {
-    if (!purchaseOrderId || !po) return;
+    const poId = purchaseOrderId || (goodsReceipt?.purchaseOrderId);
+    if (!poId || !po) {
+      toast.error('Purchase order is required to create goods receipt');
+      return;
+    }
     try {
       setIsSubmitting(true);
       await createGoodsReceipt({
-        purchaseOrderId,
+        purchaseOrderId: poId,
         purchaseOrderNumber: po.poNumber,
         vendor: po.vendor,
         deliveryNoteNumber,
         items: grnItems,
         totalAmount: grnItems.reduce((sum, item) => sum + item.totalPrice, 0),
       });
-      toast.success('Goods receipt created');
+      toast.success('Goods receipt created successfully');
       onOpenChange(false);
       onSuccess?.();
-    } catch {
-      toast.error('Failed to create goods receipt');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to create goods receipt: ${errorMessage}`);
     } finally {
       setIsSubmitting(false);
     }

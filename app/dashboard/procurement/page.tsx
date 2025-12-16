@@ -1,14 +1,28 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { 
   Plus, 
-  Edit, 
   Eye,
   AlertCircle,
   FileText,
@@ -17,15 +31,20 @@ import {
   CheckCircle2,
   Receipt,
   X,
-  ArrowRight
+  ArrowRight,
+  Search,
+  RefreshCw,
+  Loader2
 } from 'lucide-react';
 import { useStockAlerts } from '@/hooks/useStockAlerts';
 import { usePurchaseRequisitions } from '@/hooks/usePurchaseRequisitions';
 import { useQuotations } from '@/hooks/useQuotations';
 import { usePurchaseOrders } from '@/hooks/usePurchaseOrders';
 import { useGoodsReceipts } from '@/hooks/useGoodsReceipts';
-import { StockAlert, PurchaseRequisition, QuotationRequest, PurchaseOrder, GoodsReceiptNote } from '@/types';
-import { formatCurrency } from '@/lib/utils';
+import { useRequirePermission } from '@/hooks/useRequirePermission';
+import { usePermissions } from '@/hooks/usePermissions';
+import { StockAlert, PurchaseRequisition, QuotationRequest, PurchaseOrder, GoodsReceiptNote, ProcurementStatus } from '@/types';
+import { formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
 import { toast } from 'sonner';
 import { StockAlertDialog } from '@/components/procurement/StockAlertDialog';
 import { RequisitionFormDialog } from '@/components/procurement/RequisitionFormDialog';
@@ -55,11 +74,17 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 
 export default function ProcurementPage() {
-  const { alerts, loading: alertsLoading } = useStockAlerts();
-  const { requisitions, loading: requisitionsLoading, approveRequisition, rejectRequisition } = usePurchaseRequisitions();
-  const { quotationRequests, loading: quotationsLoading, createQuotationRequest } = useQuotations();
-  const { purchaseOrders, loading: ordersLoading } = usePurchaseOrders();
-  const { goodsReceipts, loading: receiptsLoading } = useGoodsReceipts();
+  // Permission check hook - must be called inside component
+  useRequirePermission('inventory', 'procurement.access');
+  const { hasPermission } = usePermissions();
+  const canCreate = hasPermission('inventory', 'procurement.purchaseRequisitions');
+  const canApprove = hasPermission('inventory', 'procurement.purchaseRequisitions');
+  
+  const { alerts, loading: alertsLoading, error: alertsError } = useStockAlerts();
+  const { requisitions, loading: requisitionsLoading, error: requisitionsError, approveRequisition, rejectRequisition } = usePurchaseRequisitions();
+  const { quotationRequests, loading: quotationsLoading, error: quotationsError, createQuotationRequest } = useQuotations();
+  const { purchaseOrders, loading: ordersLoading, error: ordersError } = usePurchaseOrders();
+  const { goodsReceipts, loading: receiptsLoading, error: receiptsError } = useGoodsReceipts();
 
   const [selectedAlert, setSelectedAlert] = useState<StockAlert | null>(null);
   const [selectedRequisition, setSelectedRequisition] = useState<PurchaseRequisition | null>(null);
@@ -76,16 +101,45 @@ export default function ProcurementPage() {
   const [requisitionToReject, setRequisitionToReject] = useState<PurchaseRequisition | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
+  // Search and filter states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<ProcurementStatus | 'all'>('all');
+  const [activeTab, setActiveTab] = useState('alerts');
+
   const activeAlerts = alerts.filter(a => a.status === 'active');
   const pendingRequisitions = requisitions.filter(r => r.status === 'pending');
   const approvedRequisitions = requisitions.filter(r => r.status === 'approved');
 
+  // Display errors
+  useEffect(() => {
+    if (alertsError) {
+      toast.error(`Failed to load stock alerts: ${alertsError}`);
+    }
+    if (requisitionsError) {
+      toast.error(`Failed to load requisitions: ${requisitionsError}`);
+    }
+    if (quotationsError) {
+      toast.error(`Failed to load quotations: ${quotationsError}`);
+    }
+    if (ordersError) {
+      toast.error(`Failed to load purchase orders: ${ordersError}`);
+    }
+    if (receiptsError) {
+      toast.error(`Failed to load goods receipts: ${receiptsError}`);
+    }
+  }, [alertsError, requisitionsError, quotationsError, ordersError, receiptsError]);
+
   const handleApproveRequisition = async (req: PurchaseRequisition) => {
+    if (!canApprove) {
+      toast.error('You do not have permission to approve requisitions');
+      return;
+    }
     try {
       await approveRequisition(req.id);
       toast.success('Purchase requisition approved');
-    } catch {
-      toast.error('Failed to approve requisition');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to approve requisition: ${errorMessage}`);
     }
   };
 
@@ -94,14 +148,19 @@ export default function ProcurementPage() {
       toast.error('Please provide a rejection reason');
       return;
     }
+    if (!canApprove) {
+      toast.error('You do not have permission to reject requisitions');
+      return;
+    }
     try {
       await rejectRequisition(requisitionToReject.id, rejectReason);
       toast.success('Purchase requisition rejected');
       setRejectDialogOpen(false);
       setRequisitionToReject(null);
       setRejectReason('');
-    } catch {
-      toast.error('Failed to reject requisition');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to reject requisition: ${errorMessage}`);
     }
   };
 
@@ -114,8 +173,8 @@ export default function ProcurementPage() {
       });
       toast.success('Quotation request created successfully');
     } catch (err) {
-      console.error('Error creating quotation request:', err);
-      toast.error('Failed to create quotation request');
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to create quotation request: ${errorMessage}`);
     }
   };
 
@@ -124,12 +183,81 @@ export default function ProcurementPage() {
     if (qr) {
       setSelectedQuotation(qr);
       setIsQuotationDialogOpen(false);
-      // Open PO dialog with the quotation request and selected quote
       setTimeout(() => {
         setIsPODialogOpen(true);
       }, 100);
     }
   };
+
+  // Filter functions
+  const filteredAlerts = useMemo(() => {
+    let filtered = alerts;
+    if (searchQuery) {
+      filtered = filtered.filter(a => 
+        a.productName.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(a => a.status === statusFilter);
+    }
+    return filtered;
+  }, [alerts, searchQuery, statusFilter]);
+
+  const filteredRequisitions = useMemo(() => {
+    let filtered = requisitions;
+    if (searchQuery) {
+      filtered = filtered.filter(r => 
+        r.prNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        r.items.some(item => item.productName.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
+    }
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(r => r.status === statusFilter);
+    }
+    return filtered;
+  }, [requisitions, searchQuery, statusFilter]);
+
+  const filteredQuotations = useMemo(() => {
+    let filtered = quotationRequests;
+    if (searchQuery) {
+      filtered = filtered.filter(qr => 
+        qr.qrNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        qr.purchaseRequisitionId.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(qr => qr.status === statusFilter);
+    }
+    return filtered;
+  }, [quotationRequests, searchQuery, statusFilter]);
+
+  const filteredPOs = useMemo(() => {
+    let filtered = purchaseOrders;
+    if (searchQuery) {
+      filtered = filtered.filter(po => 
+        po.poNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        po.vendor.name.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(po => po.status === statusFilter);
+    }
+    return filtered;
+  }, [purchaseOrders, searchQuery, statusFilter]);
+
+  const filteredGRNs = useMemo(() => {
+    let filtered = goodsReceipts;
+    if (searchQuery) {
+      filtered = filtered.filter(grn => 
+        grn.grnNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        grn.purchaseOrderNumber.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+    }
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(grn => grn.status === statusFilter);
+    }
+    return filtered;
+  }, [goodsReceipts, searchQuery, statusFilter]);
 
   const stats = {
     activeAlerts: activeAlerts.length,
@@ -138,6 +266,59 @@ export default function ProcurementPage() {
     pendingPOs: purchaseOrders.filter(po => po.status === 'pending' || po.status === 'draft').length,
     pendingGRNs: goodsReceipts.filter(grn => grn.status === 'pending').length,
   };
+
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case 'approved':
+        return 'default';
+      case 'rejected':
+      case 'mismatched':
+        return 'destructive';
+      case 'pending':
+        return 'outline';
+      case 'draft':
+        return 'secondary';
+      default:
+        return 'outline';
+    }
+  };
+
+  const getStatusTooltip = (item: any, type: string) => {
+    if (type === 'requisition') {
+      return `Status: ${item.status}${item.approvedBy ? ` | Approved by: ${item.approvedByName || 'N/A'}` : ''}${item.rejectedBy ? ` | Rejected by: ${item.rejectedByName || 'N/A'}` : ''}`;
+    }
+    if (type === 'po') {
+      return `Status: ${item.status}${item.approvedBy ? ` | Approved by: ${item.approvedByName || 'N/A'}` : ''}${item.signedBy ? ` | Signed by: ${item.signedByName || 'N/A'}` : ''}`;
+    }
+    return `Status: ${item.status}`;
+  };
+
+  // Skeleton loader component
+  const TableSkeleton = () => (
+    <div className="space-y-3">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="flex gap-4">
+          <Skeleton className="h-10 flex-1" />
+          <Skeleton className="h-10 w-32" />
+          <Skeleton className="h-10 w-32" />
+          <Skeleton className="h-10 w-24" />
+          <Skeleton className="h-10 w-24" />
+        </div>
+      ))}
+    </div>
+  );
+
+  // Empty state component
+  const EmptyState = ({ icon: Icon, title, description, action }: { icon: any; title: string; description: string; action?: React.ReactNode }) => (
+    <Card>
+      <CardContent className="flex flex-col items-center justify-center py-12">
+        <Icon className="h-12 w-12 text-gray-400 mb-4" />
+        <h3 className="text-lg font-semibold text-gray-900 mb-2">{title}</h3>
+        <p className="text-gray-600 mb-4 text-center">{description}</p>
+        {action}
+      </CardContent>
+    </Card>
+  );
 
   return (
     <DashboardLayout>
@@ -152,7 +333,7 @@ export default function ProcurementPage() {
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <Card>
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('alerts')}>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-gray-600">Active Alerts</CardTitle>
             </CardHeader>
@@ -160,7 +341,7 @@ export default function ProcurementPage() {
               <div className="text-2xl font-bold text-yellow-600">{stats.activeAlerts}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('requisitions')}>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-gray-600">Pending PRs</CardTitle>
             </CardHeader>
@@ -168,7 +349,7 @@ export default function ProcurementPage() {
               <div className="text-2xl font-bold text-blue-600">{stats.pendingRequisitions}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('quotations')}>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-gray-600">Pending QRs</CardTitle>
             </CardHeader>
@@ -176,7 +357,7 @@ export default function ProcurementPage() {
               <div className="text-2xl font-bold text-purple-600">{stats.pendingQuotations}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('purchase-orders')}>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-gray-600">Pending POs</CardTitle>
             </CardHeader>
@@ -184,7 +365,7 @@ export default function ProcurementPage() {
               <div className="text-2xl font-bold text-green-600">{stats.pendingPOs}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('goods-receipts')}>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-medium text-gray-600">Pending GRNs</CardTitle>
             </CardHeader>
@@ -195,29 +376,68 @@ export default function ProcurementPage() {
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="alerts" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="alerts">
-              <AlertCircle className="h-4 w-4 mr-2" />
-              Stock Alerts
-            </TabsTrigger>
-            <TabsTrigger value="requisitions">
-              <FileText className="h-4 w-4 mr-2" />
-              Requisitions
-            </TabsTrigger>
-            <TabsTrigger value="quotations">
-              <ShoppingCart className="h-4 w-4 mr-2" />
-              Quotations
-            </TabsTrigger>
-            <TabsTrigger value="purchase-orders">
-              <Package className="h-4 w-4 mr-2" />
-              Purchase Orders
-            </TabsTrigger>
-            <TabsTrigger value="goods-receipts">
-              <Receipt className="h-4 w-4 mr-2" />
-              Goods Receipts
-            </TabsTrigger>
-          </TabsList>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          <div className="flex items-center justify-between">
+            <TabsList>
+              <TabsTrigger value="alerts">
+                <AlertCircle className="h-4 w-4 mr-2" />
+                Stock Alerts
+              </TabsTrigger>
+              <TabsTrigger value="requisitions">
+                <FileText className="h-4 w-4 mr-2" />
+                Requisitions
+              </TabsTrigger>
+              <TabsTrigger value="quotations">
+                <ShoppingCart className="h-4 w-4 mr-2" />
+                Quotations
+              </TabsTrigger>
+              <TabsTrigger value="purchase-orders">
+                <Package className="h-4 w-4 mr-2" />
+                Purchase Orders
+              </TabsTrigger>
+              <TabsTrigger value="goods-receipts">
+                <Receipt className="h-4 w-4 mr-2" />
+                Goods Receipts
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* Search and Filter */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1 relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Input
+                    placeholder="Search..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10"
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2"
+                    >
+                      <X className="h-4 w-4 text-gray-400 hover:text-gray-600" />
+                    </button>
+                  )}
+                </div>
+                <Select value={statusFilter} onValueChange={(value) => setStatusFilter(value as ProcurementStatus | 'all')}>
+                  <SelectTrigger className="w-full md:w-48">
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="approved">Approved</SelectItem>
+                    <SelectItem value="rejected">Rejected</SelectItem>
+                    <SelectItem value="draft">Draft</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
 
           {/* Stock Alerts Tab */}
           <TabsContent value="alerts" className="space-y-4">
@@ -233,9 +453,22 @@ export default function ProcurementPage() {
               </CardHeader>
               <CardContent>
                 {alertsLoading ? (
-                  <div className="text-center py-8">Loading alerts...</div>
-                ) : alerts.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">No stock alerts</div>
+                  <TableSkeleton />
+                ) : alertsError ? (
+                  <div className="text-center py-8">
+                    <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
+                    <p className="text-red-600 mb-4">{alertsError}</p>
+                    <Button variant="outline" onClick={() => window.location.reload()}>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Retry
+                    </Button>
+                  </div>
+                ) : filteredAlerts.length === 0 ? (
+                  <EmptyState
+                    icon={AlertCircle}
+                    title={alerts.length === 0 ? "No Stock Alerts" : "No Alerts Found"}
+                    description={alerts.length === 0 ? "Stock alerts will appear here when products are running low" : "Try adjusting your search or filters"}
+                  />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -245,11 +478,12 @@ export default function ProcurementPage() {
                         <TableHead>Threshold</TableHead>
                         <TableHead>Type</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Created</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {alerts.map((alert) => (
+                      {filteredAlerts.map((alert) => (
                         <TableRow key={alert.id}>
                           <TableCell className="font-medium">{alert.productName}</TableCell>
                           <TableCell>
@@ -265,6 +499,9 @@ export default function ProcurementPage() {
                             <Badge variant={alert.status === 'active' ? 'destructive' : 'outline'}>
                               {alert.status}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-gray-600">
+                            {formatDate(alert.createdAt)}
                           </TableCell>
                           <TableCell>
                             <Button
@@ -290,17 +527,38 @@ export default function ProcurementPage() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle>Purchase Requisitions</CardTitle>
-                  <Button onClick={() => setIsRequisitionFormOpen(true)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Create PR
-                  </Button>
+                  {canCreate && (
+                    <Button onClick={() => setIsRequisitionFormOpen(true)}>
+                      <Plus className="h-4 w-4 mr-2" />
+                      Create PR
+                    </Button>
+                  )}
                 </div>
               </CardHeader>
               <CardContent>
                 {requisitionsLoading ? (
-                  <div className="text-center py-8">Loading requisitions...</div>
-                ) : requisitions.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">No purchase requisitions</div>
+                  <TableSkeleton />
+                ) : requisitionsError ? (
+                  <div className="text-center py-8">
+                    <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
+                    <p className="text-red-600 mb-4">{requisitionsError}</p>
+                    <Button variant="outline" onClick={() => window.location.reload()}>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Retry
+                    </Button>
+                  </div>
+                ) : filteredRequisitions.length === 0 ? (
+                  <EmptyState
+                    icon={FileText}
+                    title={requisitions.length === 0 ? "No Purchase Requisitions" : "No Requisitions Found"}
+                    description={requisitions.length === 0 ? "Get started by creating your first purchase requisition" : "Try adjusting your search or filters"}
+                    action={canCreate && requisitions.length === 0 && (
+                      <Button onClick={() => setIsRequisitionFormOpen(true)}>
+                        <Plus className="h-4 w-4 mr-2" />
+                        Create Your First PR
+                      </Button>
+                    )}
+                  />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -309,23 +567,38 @@ export default function ProcurementPage() {
                         <TableHead>Items</TableHead>
                         <TableHead>Total</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Created</TableHead>
+                        <TableHead>Created By</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {requisitions.map((req) => (
+                      {filteredRequisitions.map((req) => (
                         <TableRow key={req.id}>
                           <TableCell className="font-medium">{req.prNumber}</TableCell>
                           <TableCell>{req.items.length} items</TableCell>
                           <TableCell>{formatCurrency(req.totalEstimatedCost)}</TableCell>
                           <TableCell>
-                            <Badge variant={
-                              req.status === 'approved' ? 'default' :
-                              req.status === 'rejected' ? 'destructive' :
-                              'outline'
-                            }>
-                              {req.status}
-                            </Badge>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <Badge variant={getStatusBadgeVariant(req.status)}>
+                                    {req.status}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>{getStatusTooltip(req, 'requisition')}</p>
+                                  {req.approvedAt && <p>Approved: {formatDateTime(req.approvedAt)}</p>}
+                                  {req.rejectedAt && <p>Rejected: {formatDateTime(req.rejectedAt)}</p>}
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </TableCell>
+                          <TableCell className="text-sm text-gray-600">
+                            {formatDate(req.createdAt)}
+                          </TableCell>
+                          <TableCell className="text-sm text-gray-600">
+                            {req.createdByName || 'N/A'}
                           </TableCell>
                           <TableCell>
                             <div className="flex gap-2">
@@ -340,7 +613,7 @@ export default function ProcurementPage() {
                               >
                                 <Eye className="h-4 w-4" />
                               </Button>
-                              {req.status === 'pending' && (
+                              {req.status === 'pending' && canApprove && (
                                 <>
                                   <Button
                                     variant="ghost"
@@ -397,7 +670,6 @@ export default function ProcurementPage() {
                     <Button
                       variant="outline"
                       onClick={async () => {
-                        // Create QR from first approved PR that doesn't have a QR yet
                         const prWithoutQR = approvedRequisitions.find(
                           pr => !quotationRequests.some(qr => qr.purchaseRequisitionId === pr.id)
                         );
@@ -416,9 +688,22 @@ export default function ProcurementPage() {
               </CardHeader>
               <CardContent>
                 {quotationsLoading ? (
-                  <div className="text-center py-8">Loading quotations...</div>
-                ) : quotationRequests.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">No quotation requests</div>
+                  <TableSkeleton />
+                ) : quotationsError ? (
+                  <div className="text-center py-8">
+                    <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
+                    <p className="text-red-600 mb-4">{quotationsError}</p>
+                    <Button variant="outline" onClick={() => window.location.reload()}>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Retry
+                    </Button>
+                  </div>
+                ) : filteredQuotations.length === 0 ? (
+                  <EmptyState
+                    icon={ShoppingCart}
+                    title={quotationRequests.length === 0 ? "No Quotation Requests" : "No Quotations Found"}
+                    description={quotationRequests.length === 0 ? "Create quotation requests from approved purchase requisitions" : "Try adjusting your search or filters"}
+                  />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -427,19 +712,36 @@ export default function ProcurementPage() {
                         <TableHead>PR Number</TableHead>
                         <TableHead>Quotes</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Created</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {quotationRequests.map((qr) => (
+                      {filteredQuotations.map((qr) => (
                         <TableRow key={qr.id}>
                           <TableCell className="font-medium">{qr.qrNumber}</TableCell>
                           <TableCell>{qr.purchaseRequisitionId}</TableCell>
-                          <TableCell>{qr.vendorQuotes.length} / {qr.minimumQuotesRequired || 3}</TableCell>
                           <TableCell>
-                            <Badge variant={qr.status === 'approved' ? 'default' : 'outline'}>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <Badge variant={qr.vendorQuotes.length >= (qr.minimumQuotesRequired || 3) ? 'default' : 'destructive'}>
+                                    {qr.vendorQuotes.length} / {qr.minimumQuotesRequired || 3}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Minimum {qr.minimumQuotesRequired || 3} quotes required</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={getStatusBadgeVariant(qr.status)}>
                               {qr.status}
                             </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-gray-600">
+                            {formatDate(qr.createdAt)}
                           </TableCell>
                           <TableCell>
                             <div className="flex gap-2">
@@ -487,9 +789,22 @@ export default function ProcurementPage() {
               </CardHeader>
               <CardContent>
                 {ordersLoading ? (
-                  <div className="text-center py-8">Loading purchase orders...</div>
-                ) : purchaseOrders.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">No purchase orders</div>
+                  <TableSkeleton />
+                ) : ordersError ? (
+                  <div className="text-center py-8">
+                    <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
+                    <p className="text-red-600 mb-4">{ordersError}</p>
+                    <Button variant="outline" onClick={() => window.location.reload()}>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Retry
+                    </Button>
+                  </div>
+                ) : filteredPOs.length === 0 ? (
+                  <EmptyState
+                    icon={Package}
+                    title={purchaseOrders.length === 0 ? "No Purchase Orders" : "No Purchase Orders Found"}
+                    description={purchaseOrders.length === 0 ? "Purchase orders will appear here once created from quotation requests" : "Try adjusting your search or filters"}
+                  />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -498,19 +813,38 @@ export default function ProcurementPage() {
                         <TableHead>Vendor</TableHead>
                         <TableHead>Total</TableHead>
                         <TableHead>Status</TableHead>
+                        <TableHead>Created</TableHead>
+                        <TableHead>Approved By</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {purchaseOrders.map((po) => (
+                      {filteredPOs.map((po) => (
                         <TableRow key={po.id}>
                           <TableCell className="font-medium">{po.poNumber}</TableCell>
                           <TableCell>{po.vendor.name}</TableCell>
                           <TableCell>{formatCurrency(po.total)}</TableCell>
                           <TableCell>
-                            <Badge variant={po.status === 'approved' ? 'default' : 'outline'}>
-                              {po.status}
-                            </Badge>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <Badge variant={getStatusBadgeVariant(po.status)}>
+                                    {po.status}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>{getStatusTooltip(po, 'po')}</p>
+                                  {po.approvedAt && <p>Approved: {formatDateTime(po.approvedAt)}</p>}
+                                  {po.signedAt && <p>Signed: {formatDateTime(po.signedAt)}</p>}
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </TableCell>
+                          <TableCell className="text-sm text-gray-600">
+                            {formatDate(po.createdAt)}
+                          </TableCell>
+                          <TableCell className="text-sm text-gray-600">
+                            {po.approvedByName || po.signedByName || 'N/A'}
                           </TableCell>
                           <TableCell>
                             <div className="flex gap-2">
@@ -558,9 +892,22 @@ export default function ProcurementPage() {
               </CardHeader>
               <CardContent>
                 {receiptsLoading ? (
-                  <div className="text-center py-8">Loading goods receipts...</div>
-                ) : goodsReceipts.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">No goods receipts</div>
+                  <TableSkeleton />
+                ) : receiptsError ? (
+                  <div className="text-center py-8">
+                    <AlertCircle className="h-12 w-12 text-red-400 mx-auto mb-4" />
+                    <p className="text-red-600 mb-4">{receiptsError}</p>
+                    <Button variant="outline" onClick={() => window.location.reload()}>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Retry
+                    </Button>
+                  </div>
+                ) : filteredGRNs.length === 0 ? (
+                  <EmptyState
+                    icon={Receipt}
+                    title={goodsReceipts.length === 0 ? "No Goods Receipts" : "No Goods Receipts Found"}
+                    description={goodsReceipts.length === 0 ? "Goods receipt notes will appear here once created from approved purchase orders" : "Try adjusting your search or filters"}
+                  />
                 ) : (
                   <Table>
                     <TableHeader>
@@ -569,19 +916,33 @@ export default function ProcurementPage() {
                         <TableHead>PO Number</TableHead>
                         <TableHead>Total</TableHead>
                         <TableHead>Match Status</TableHead>
+                        <TableHead>Created</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {goodsReceipts.map((grn) => (
+                      {filteredGRNs.map((grn) => (
                         <TableRow key={grn.id}>
                           <TableCell className="font-medium">{grn.grnNumber}</TableCell>
                           <TableCell>{grn.purchaseOrderNumber}</TableCell>
                           <TableCell>{formatCurrency(grn.totalAmount)}</TableCell>
                           <TableCell>
-                            <Badge variant={grn.threeWayMatchStatus === 'matched' ? 'default' : 'destructive'}>
-                              {grn.threeWayMatchStatus}
-                            </Badge>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger>
+                                  <Badge variant={getStatusBadgeVariant(grn.threeWayMatchStatus)}>
+                                    {grn.threeWayMatchStatus}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Match Status: {grn.threeWayMatchStatus}</p>
+                                  {grn.threeWayMatchNotes && <p>Notes: {grn.threeWayMatchNotes}</p>}
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          </TableCell>
+                          <TableCell className="text-sm text-gray-600">
+                            {formatDate(grn.createdAt)}
                           </TableCell>
                           <TableCell>
                             <div className="flex gap-2">
@@ -640,10 +1001,15 @@ export default function ProcurementPage() {
       {selectedQuotation && (
         <QuotationRequestDialog
           open={isQuotationDialogOpen}
-          onOpenChange={setIsQuotationDialogOpen}
+          onOpenChange={(open) => {
+            setIsQuotationDialogOpen(open);
+            if (!open) {
+              setSelectedQuotation(null);
+            }
+          }}
           quotationRequest={selectedQuotation}
           onSuccess={() => {
-            // Reload quotations to get updated data
+            // Data will refresh automatically via real-time listeners
           }}
           onCreatePO={handleCreatePOFromQR}
         />
@@ -671,11 +1037,15 @@ export default function ProcurementPage() {
           }}
           onCreateGRN={(poId) => {
             setIsPODialogOpen(false);
-            // Find the PO and open GRN dialog
             const po = purchaseOrders.find(p => p.id === poId);
             if (po) {
-              setSelectedPO(null);
-              setIsGRNDialogOpen(true);
+              setSelectedPO(po);
+              setSelectedQuotation(null);
+              setTimeout(() => {
+                setIsGRNDialogOpen(true);
+              }, 100);
+            } else {
+              toast.error('Purchase order not found');
             }
           }}
         />
@@ -754,4 +1124,3 @@ export default function ProcurementPage() {
     </DashboardLayout>
   );
 }
-

@@ -71,7 +71,9 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
       const quotes = await getVendorQuotations(quotationRequest.id);
       setVendorQuotes(quotes);
     } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       console.error('Error loading vendor quotes:', err);
+      toast.error(`Failed to load vendor quotes: ${errorMessage}`);
     }
   };
 
@@ -99,9 +101,10 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
       toast.success('Vendor quotation added');
       setShowAddQuote(false);
       setNewVendor({ name: '', contactPerson: '', phone: '', email: '', address: '' });
-      loadVendorQuotes();
-    } catch {
-      toast.error('Failed to add vendor quotation');
+      await loadVendorQuotes();
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to add vendor quotation: ${errorMessage}`);
     }
   };
 
@@ -110,10 +113,12 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
     try {
       await selectVendorQuotation(quotationRequest.id, quoteId);
       toast.success('Vendor quotation selected');
-      loadVendorQuotes();
+      // Reload vendor quotes to get updated selection status
+      await loadVendorQuotes();
       onSuccess?.();
-    } catch {
-      toast.error('Failed to select vendor quotation');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to select vendor quotation: ${errorMessage}`);
     }
   };
 

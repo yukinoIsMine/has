@@ -171,8 +171,9 @@ export function PurchaseOrderDialog({
       await approvePurchaseOrder(purchaseOrder.id);
       toast.success('Purchase order approved');
       onSuccess?.();
-    } catch {
-      toast.error('Failed to approve purchase order');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to approve purchase order: ${errorMessage}`);
     }
   };
 
@@ -189,8 +190,9 @@ export function PurchaseOrderDialog({
       await signPurchaseOrder(purchaseOrder.id);
       toast.success('Purchase order signed');
       onSuccess?.();
-    } catch {
-      toast.error('Failed to sign purchase order');
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+      toast.error(`Failed to sign purchase order: ${errorMessage}`);
     }
   };
 

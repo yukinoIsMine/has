@@ -18,6 +18,7 @@ import { GoodsReceiptNote, QualityInspectionStatus, ProcurementStatus } from '@/
 import { useHotelStore } from '@/stores/hotelStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useInventory } from './useInventory';
+import { useExpenses } from './useExpenses';
 
 // Generate GRN number: GRN-{hotelId}-{year}-{sequence}
 const generateGRNNumber = async (hotelId: string): Promise<string> => {
@@ -52,6 +53,7 @@ export const useGoodsReceipts = () => {
   const { selectedHotel } = useHotelStore();
   const { user } = useAuthStore();
   const { updateProduct, getProductById } = useInventory();
+  const { createExpense } = useExpenses();
 
   const createGoodsReceipt = async (
     grnData: Omit<GoodsReceiptNote, 'id' | 'grnNumber' | 'status' | 'stockUpdated' | 'averageUnitCostUpdated' | 'threeWayMatchStatus' | 'createdAt' | 'updatedAt' | 'createdBy' | 'hotelId'>
@@ -204,10 +206,16 @@ export const useGoodsReceipts = () => {
 
       const matchStatus = discrepancies.length === 0 ? 'matched' : 'mismatched';
 
-      await updateGoodsReceipt(id, {
+      const updateData: any = {
         threeWayMatchStatus: matchStatus,
-        threeWayMatchNotes: discrepancies.length > 0 ? discrepancies.join('; ') : undefined,
-      });
+      };
+
+      // Only include threeWayMatchNotes if there are discrepancies
+      if (discrepancies.length > 0) {
+        updateData.threeWayMatchNotes = discrepancies.join('; ');
+      }
+
+      await updateGoodsReceipt(id, updateData);
     } catch (err) {
       console.error('Error performing three-way match:', err);
       throw err;
@@ -219,8 +227,33 @@ export const useGoodsReceipts = () => {
       throw new Error('User not authenticated');
     }
     
+    // Get GRN details before updating
+    const grn = await getGoodsReceiptById(id);
+    if (!grn) {
+      throw new Error('Goods receipt not found');
+    }
+    
     // Update stock when GRN is approved
     await updateStockFromGRN(id);
+    
+    // Create expense entry for the procurement
+    try {
+      await createExpense({
+        hotelId: selectedHotel!.id,
+        category: 'supplies' as const, // Procurement expenses are typically supplies
+        amount: grn.totalAmount,
+        description: `Procurement: ${grn.grnNumber} - ${grn.items.map(i => i.productName).join(', ')}`,
+        date: grn.receivingDate,
+        vendor: grn.vendor.name,
+        notes: `Auto-generated from GRN ${grn.grnNumber}. PO: ${grn.purchaseOrderNumber}. Items: ${grn.items.length}`,
+        createdBy: user.uid,
+        createdAt: new Date(),
+      });
+    } catch (expenseError) {
+      // Log error but don't fail the GRN approval if expense creation fails
+      console.error('Failed to create expense from GRN:', expenseError);
+      // You might want to show a warning toast here
+    }
     
     return updateGoodsReceipt(id, {
       status: 'approved' as ProcurementStatus,
