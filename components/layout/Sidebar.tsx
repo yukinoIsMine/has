@@ -33,6 +33,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/contexts/AuthContext';
+import { RolePermissions } from '@/types';
 
 interface NavItem {
   title: string;
@@ -264,7 +265,7 @@ interface SidebarProps {
 export function Sidebar({ hotelName }: SidebarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
-  const { hasPermission, hasAssignedRole, customRole, loading: permissionsLoading } = usePermissions();
+  const { hasPermission, customRole, loading: permissionsLoading } = usePermissions();
   
   // Track which groups are expanded
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
@@ -275,19 +276,19 @@ export function Sidebar({ hotelName }: SidebarProps) {
     const permissionCheck = hasPermission;
     return navigationGroups.filter(group => {
       // Check if user has access to the module
-      if (!permissionCheck(group.module as any, 'access')) {
+      if (!permissionCheck(group.module as keyof RolePermissions, 'access')) {
         // For modules without 'access', check if any item is accessible
         return group.items.some(item => {
           if (item.submodule) {
             // Handle nested submodules like "procurement.access"
             if (item.submodule.includes('.')) {
               const parts = item.submodule.split('.');
-              return permissionCheck(item.module as any, parts[0]) && 
-                     permissionCheck(item.module as any, item.submodule);
+              return permissionCheck(item.module as keyof RolePermissions, parts[0]) && 
+                     permissionCheck(item.module as keyof RolePermissions, item.submodule);
             }
-            return permissionCheck(item.module as any, item.submodule);
+            return permissionCheck(item.module as keyof RolePermissions, item.submodule);
           }
-          return permissionCheck(item.module as any);
+          return permissionCheck(item.module as keyof RolePermissions);
         });
       }
       return true;
@@ -299,20 +300,6 @@ export function Sidebar({ hotelName }: SidebarProps) {
   const showStaff = !permissionsLoading && hasPermission('staff');
   const showSettings = !permissionsLoading && hasPermission('settings');
 
-  // Don't show sidebar if user has no assigned role
-  if (!permissionsLoading && !hasAssignedRole()) {
-    return (
-      <div className="flex h-full flex-col bg-gray-900 text-white items-center justify-center p-6">
-        <div className="text-center">
-          <p className="text-lg font-semibold mb-2">No Role Assigned</p>
-          <p className="text-sm text-gray-400">
-            Please contact your administrator to assign a role.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   // Auto-expand groups that contain the active pathname
   useEffect(() => {
     if (permissionsLoading) return;
@@ -321,15 +308,15 @@ export function Sidebar({ hotelName }: SidebarProps) {
     filteredGroups.forEach(group => {
       const hasActiveItem = group.items.some(item => {
         const hasAccess = item.submodule
-          ? hasPermission(item.module as any, item.submodule)
-          : hasPermission(item.module as any);
+          ? hasPermission(item.module as keyof RolePermissions, item.submodule)
+          : hasPermission(item.module as keyof RolePermissions);
         return hasAccess && pathname === item.href;
       });
       if (hasActiveItem) {
         activeGroups.add(group.title);
       }
     });
-    setExpandedGroups(activeGroups);
+    queueMicrotask(() => setExpandedGroups(activeGroups));
   }, [pathname, filteredGroups, hasPermission, permissionsLoading]);
 
   const toggleGroup = (groupTitle: string) => {
@@ -350,8 +337,8 @@ export function Sidebar({ hotelName }: SidebarProps) {
 
     // Check permission
     const hasAccess = item.submodule
-      ? hasPermission(item.module as any, item.submodule)
-      : hasPermission(item.module as any);
+      ? hasPermission(item.module as keyof RolePermissions, item.submodule)
+      : hasPermission(item.module as keyof RolePermissions);
 
     if (!hasAccess) {
       return null;
@@ -382,8 +369,8 @@ export function Sidebar({ hotelName }: SidebarProps) {
     // Filter items within group based on permissions
     const accessibleItems = group.items.filter(item => {
       const hasAccess = item.submodule
-        ? hasPermission(item.module as any, item.submodule)
-        : hasPermission(item.module as any);
+        ? hasPermission(item.module as keyof RolePermissions, item.submodule)
+        : hasPermission(item.module as keyof RolePermissions);
       return hasAccess;
     });
 

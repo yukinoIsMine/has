@@ -59,7 +59,8 @@ export const useRestaurantOrders = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = orderData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = orderData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'restaurantOrders'), {
         ...dataWithoutHotelId,
@@ -86,7 +87,8 @@ export const useRestaurantOrders = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = orderData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = orderData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,

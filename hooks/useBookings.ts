@@ -61,11 +61,12 @@ export const useBookings = () => {
     setError(null);
     try {
       // Don't include hotelId in the document data since it's in the path
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = bookingData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = bookingData;
       
       // Filter out undefined values from guestDetails (Firestore doesn't accept undefined)
       const cleanGuestDetails = Object.fromEntries(
-        Object.entries(dataWithoutHotelId.guestDetails).filter(([_, value]) => value !== undefined)
+        Object.entries(dataWithoutHotelId.guestDetails).filter(([, value]) => value !== undefined)
       );
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'bookings'), {
@@ -93,7 +94,8 @@ export const useBookings = () => {
     setError(null);
     try {
       // Remove hotelId from update data
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = bookingData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = bookingData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -103,7 +105,7 @@ export const useBookings = () => {
       // Filter out undefined values from guestDetails if present (Firestore doesn't accept undefined)
       if (bookingData.guestDetails) {
         updateData.guestDetails = Object.fromEntries(
-          Object.entries(bookingData.guestDetails).filter(([_, value]) => value !== undefined)
+          Object.entries(bookingData.guestDetails).filter(([, value]) => value !== undefined)
         );
       }
 
@@ -158,12 +160,14 @@ export const useBookings = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setBookings([]);
+      queueMicrotask(() => setBookings([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     // Use subcollection: hotels/{hotelId}/bookings
     const bookingsRef = collection(db, 'hotels', selectedHotel.id, 'bookings');

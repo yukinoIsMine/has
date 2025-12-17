@@ -21,7 +21,6 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { toast } from 'sonner';
 import { Separator } from '@/components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RoleList } from '@/components/rbac/RoleList';
 import { usePermissions } from '@/hooks/usePermissions';
 

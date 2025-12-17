@@ -17,7 +17,6 @@ import { StockAlert, StockAlertStatus, StockAlertType } from '@/types';
 import { useStockAlerts } from '@/hooks/useStockAlerts';
 import { toast } from 'sonner';
 import { Loader2, AlertCircle, CheckCircle2, XCircle } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils';
 
 interface StockAlertDialogProps {
   open: boolean;

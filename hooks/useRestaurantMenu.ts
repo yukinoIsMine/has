@@ -51,7 +51,8 @@ export const useRestaurantMenu = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = itemData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = itemData;
       
       // Remove undefined values to avoid Firestore errors
       const cleanData: Record<string, unknown> = {};
@@ -82,7 +83,8 @@ export const useRestaurantMenu = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = itemData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = itemData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -114,12 +116,14 @@ export const useRestaurantMenu = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setMenuItems([]);
+      queueMicrotask(() => setMenuItems([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const menuRef = collection(db, 'hotels', selectedHotel.id, 'restaurantMenu');
     // Use single orderBy to avoid composite index requirement, then sort in memory

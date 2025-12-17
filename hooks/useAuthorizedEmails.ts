@@ -23,8 +23,10 @@ export const useAuthorizedEmails = () => {
 
   // Fetch all authorized emails (real-time)
   useEffect(() => {
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const emailsRef = collection(db, 'authorizedEmails');
     const q = query(emailsRef, orderBy('createdAt', 'desc'));

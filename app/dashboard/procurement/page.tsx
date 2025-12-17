@@ -33,8 +33,7 @@ import {
   X,
   ArrowRight,
   Search,
-  RefreshCw,
-  Loader2
+  RefreshCw
 } from 'lucide-react';
 import { useStockAlerts } from '@/hooks/useStockAlerts';
 import { usePurchaseRequisitions } from '@/hooks/usePurchaseRequisitions';
@@ -72,6 +71,33 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+
+// Empty state component - moved outside to avoid creating during render
+const EmptyState = ({ icon: Icon, title, description, action }: { icon: React.ComponentType<{ className?: string }>; title: string; description: string; action?: React.ReactNode }) => (
+  <Card>
+    <CardContent className="flex flex-col items-center justify-center py-12">
+      <Icon className="h-12 w-12 text-gray-400 mb-4" />
+      <h3 className="text-lg font-semibold text-gray-900 mb-2">{title}</h3>
+      <p className="text-gray-600 mb-4 text-center">{description}</p>
+      {action}
+    </CardContent>
+  </Card>
+);
+
+// Skeleton loader component - moved outside to avoid creating during render
+const TableSkeleton = () => (
+  <div className="space-y-3">
+    {[1, 2, 3, 4, 5].map((i) => (
+      <div key={i} className="flex gap-4">
+        <Skeleton className="h-10 flex-1" />
+        <Skeleton className="h-10 w-32" />
+        <Skeleton className="h-10 w-32" />
+        <Skeleton className="h-10 w-24" />
+        <Skeleton className="h-10 w-24" />
+      </div>
+    ))}
+  </div>
+);
 
 export default function ProcurementPage() {
   // Permission check hook - must be called inside component
@@ -178,7 +204,7 @@ export default function ProcurementPage() {
     }
   };
 
-  const handleCreatePOFromQR = (quotationRequestId: string, selectedQuoteId: string) => {
+  const handleCreatePOFromQR = (quotationRequestId: string) => {
     const qr = quotationRequests.find(q => q.id === quotationRequestId);
     if (qr) {
       setSelectedQuotation(qr);
@@ -198,7 +224,7 @@ export default function ProcurementPage() {
       );
     }
     if (statusFilter !== 'all') {
-      filtered = filtered.filter(a => a.status === statusFilter);
+      filtered = filtered.filter(a => a.status === statusFilter as StockAlert['status']);
     }
     return filtered;
   }, [alerts, searchQuery, statusFilter]);
@@ -283,7 +309,7 @@ export default function ProcurementPage() {
     }
   };
 
-  const getStatusTooltip = (item: any, type: string) => {
+  const getStatusTooltip = (item: PurchaseRequisition | QuotationRequest | PurchaseOrder | GoodsReceiptNote, type: string) => {
     if (type === 'requisition') {
       return `Status: ${item.status}${item.approvedBy ? ` | Approved by: ${item.approvedByName || 'N/A'}` : ''}${item.rejectedBy ? ` | Rejected by: ${item.rejectedByName || 'N/A'}` : ''}`;
     }
@@ -292,33 +318,6 @@ export default function ProcurementPage() {
     }
     return `Status: ${item.status}`;
   };
-
-  // Skeleton loader component
-  const TableSkeleton = () => (
-    <div className="space-y-3">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <div key={i} className="flex gap-4">
-          <Skeleton className="h-10 flex-1" />
-          <Skeleton className="h-10 w-32" />
-          <Skeleton className="h-10 w-32" />
-          <Skeleton className="h-10 w-24" />
-          <Skeleton className="h-10 w-24" />
-        </div>
-      ))}
-    </div>
-  );
-
-  // Empty state component
-  const EmptyState = ({ icon: Icon, title, description, action }: { icon: any; title: string; description: string; action?: React.ReactNode }) => (
-    <Card>
-      <CardContent className="flex flex-col items-center justify-center py-12">
-        <Icon className="h-12 w-12 text-gray-400 mb-4" />
-        <h3 className="text-lg font-semibold text-gray-900 mb-2">{title}</h3>
-        <p className="text-gray-600 mb-4 text-center">{description}</p>
-        {action}
-      </CardContent>
-    </Card>
-  );
 
   return (
     <DashboardLayout>
@@ -844,7 +843,7 @@ export default function ProcurementPage() {
                             {formatDate(po.createdAt)}
                           </TableCell>
                           <TableCell className="text-sm text-gray-600">
-                            {po.approvedByName || po.signedByName || 'N/A'}
+                            {po.approvedByName || (po.signedBy ? 'Signed' : 'N/A')}
                           </TableCell>
                           <TableCell>
                             <div className="flex gap-2">

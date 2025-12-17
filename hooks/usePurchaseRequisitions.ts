@@ -94,7 +94,7 @@ export const usePurchaseRequisitions = () => {
     
     setError(null);
     try {
-      const updateData: any = {
+      const updateData: Record<string, unknown> = {
         ...requisitionData,
         updatedAt: serverTimestamp(),
       };
@@ -192,12 +192,14 @@ export const usePurchaseRequisitions = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setRequisitions([]);
+      queueMicrotask(() => setRequisitions([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const requisitionsRef = collection(db, 'hotels', selectedHotel.id, 'procurement_requisitions');
     const q = query(requisitionsRef, orderBy('createdAt', 'desc'));

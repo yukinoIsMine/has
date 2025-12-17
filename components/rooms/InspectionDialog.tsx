@@ -34,7 +34,7 @@ const statusColors: Record<InspectionStatus, string> = {
 
 export function InspectionDialog({ open, onOpenChange, room }: InspectionDialogProps) {
   const { user } = useAuthStore();
-  const { inspections, createInspection, getInspectionHistory } = useInspections();
+  const { createInspection, getInspectionHistory } = useInspections();
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('history');
 
@@ -93,7 +93,7 @@ export function InspectionDialog({ open, onOpenChange, room }: InspectionDialogP
     setLoading(true);
     try {
       // Build inspection data, only including fields with actual values (no undefined)
-      const inspectionData: any = {
+      const inspectionData: Omit<RoomInspection, 'id' | 'createdAt' | 'updatedAt'> = {
         roomId: room.id,
         roomNumber: room.number,
         inspectorId: user.uid,

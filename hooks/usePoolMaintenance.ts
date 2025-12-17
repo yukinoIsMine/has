@@ -9,8 +9,7 @@ import {
   deleteDoc, 
   serverTimestamp,
   orderBy,
-  Timestamp,
-  where
+  Timestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { PoolMaintenance } from '@/types';
@@ -52,7 +51,8 @@ export const usePoolMaintenance = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = maintenanceData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = maintenanceData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'poolMaintenance'), {
         ...dataWithoutHotelId,
@@ -88,12 +88,14 @@ export const usePoolMaintenance = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setMaintenanceRecords([]);
+      queueMicrotask(() => setMaintenanceRecords([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const maintenanceRef = collection(db, 'hotels', selectedHotel.id, 'poolMaintenance');
     const q = query(maintenanceRef, orderBy('maintenanceDate', 'desc'));

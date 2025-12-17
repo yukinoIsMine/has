@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -58,13 +58,11 @@ export function OrderFormDialog({ open, onOpenChange, order }: OrderFormDialogPr
   const { bookings } = useBookings();
   const { rooms } = useRooms();
   const { user } = useAuthStore();
-  const [selectedBooking, setSelectedBooking] = useState<string>('');
 
   const {
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
     control,
     formState: { errors },
@@ -79,15 +77,15 @@ export function OrderFormDialog({ open, onOpenChange, order }: OrderFormDialogPr
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: 'items' });
-  const bookingId = watch('bookingId');
-  const items = watch('items');
+  const bookingId = useWatch({ control, name: 'bookingId' });
+  const items = useWatch({ control, name: 'items' });
+  const paymentMethod = useWatch({ control, name: 'paymentMethod' });
 
   useEffect(() => {
     if (bookingId) {
       setSelectedBooking(bookingId);
       const booking = bookings.find(b => b.id === bookingId);
       if (booking) {
-        const room = rooms.find(r => r.id === booking.roomId);
         // Room info will be used in order creation
       }
     }
@@ -250,7 +248,7 @@ export function OrderFormDialog({ open, onOpenChange, order }: OrderFormDialogPr
 
           <div className="space-y-2">
             <Label htmlFor="paymentMethod">Payment Method *</Label>
-            <Select value={watch('paymentMethod')} onValueChange={(value) => setValue('paymentMethod', value as PaymentMethod)}>
+            <Select value={paymentMethod} onValueChange={(value) => setValue('paymentMethod', value as PaymentMethod)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>

@@ -39,7 +39,8 @@ export const useVenues = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'venues'), {
         ...rest,
         createdAt: serverTimestamp(),
@@ -56,7 +57,8 @@ export const useVenues = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       await updateDoc(doc(db, 'hotels', selectedHotel.id, 'venues', id), {
         ...rest,
         updatedAt: serverTimestamp(),
@@ -80,11 +82,13 @@ export const useVenues = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setVenues([]);
+      queueMicrotask(() => setVenues([]));
       return;
     }
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
     const q = query(collection(db, 'hotels', selectedHotel.id, 'venues'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setVenues(snapshot.docs.map(doc => ({

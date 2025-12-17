@@ -39,7 +39,8 @@ export const useSpaTreatments = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'spaTreatments'), {
         ...rest,
         createdAt: serverTimestamp(),
@@ -56,7 +57,8 @@ export const useSpaTreatments = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       await updateDoc(doc(db, 'hotels', selectedHotel.id, 'spaTreatments', id), {
         ...rest,
         updatedAt: serverTimestamp(),
@@ -80,11 +82,13 @@ export const useSpaTreatments = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setTreatments([]);
+      queueMicrotask(() => setTreatments([]));
       return;
     }
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
     const q = query(collection(db, 'hotels', selectedHotel.id, 'spaTreatments'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setTreatments(snapshot.docs.map(doc => ({

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -24,7 +24,6 @@ import {
 } from '@/components/ui/table';
 import { QuotationRequest, VendorQuotation, VendorInfo } from '@/types';
 import { useQuotations } from '@/hooks/useQuotations';
-import { usePurchaseOrders } from '@/hooks/usePurchaseOrders';
 import { toast } from 'sonner';
 import { Loader2, Plus, CheckCircle2, ArrowRight } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
@@ -34,7 +33,7 @@ interface QuotationRequestDialogProps {
   onOpenChange: (open: boolean) => void;
   quotationRequest: QuotationRequest | null;
   onSuccess?: () => void;
-  onCreatePO?: (quotationRequestId: string, selectedQuoteId: string) => void;
+  onCreatePO?: (quotationRequestId: string) => void;
 }
 
 export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, onSuccess, onCreatePO }: QuotationRequestDialogProps) {
@@ -50,32 +49,34 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
   });
   const [quoteItems, setQuoteItems] = useState<Array<{ productId: string; productName: string; quantity: number; unitPrice: number }>>([]);
 
-  useEffect(() => {
-    if (quotationRequest) {
-      loadVendorQuotes();
-      // Initialize quote items from quotation request items
-      setQuoteItems(
-        quotationRequest.items.map(item => ({
-          productId: item.productId,
-          productName: item.productName,
-          quantity: item.quantity,
-          unitPrice: item.lastOrderPrice || 0,
-        }))
-      );
-    }
-  }, [quotationRequest]);
-
-  const loadVendorQuotes = async () => {
+  const loadVendorQuotes = useCallback(async () => {
     if (!quotationRequest) return;
     try {
       const quotes = await getVendorQuotations(quotationRequest.id);
-      setVendorQuotes(quotes);
+      queueMicrotask(() => setVendorQuotes(quotes));
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       console.error('Error loading vendor quotes:', err);
       toast.error(`Failed to load vendor quotes: ${errorMessage}`);
     }
-  };
+  }, [quotationRequest, getVendorQuotations]);
+
+  useEffect(() => {
+    if (quotationRequest) {
+      loadVendorQuotes();
+      // Initialize quote items from quotation request items
+      queueMicrotask(() => {
+        setQuoteItems(
+          quotationRequest.items.map(item => ({
+            productId: item.productId,
+            productName: item.productName,
+            quantity: item.quantity,
+            unitPrice: item.lastOrderPrice || 0,
+          }))
+        );
+      });
+    }
+  }, [quotationRequest, loadVendorQuotes]);
 
   const handleAddQuote = async () => {
     if (!quotationRequest) return;
@@ -96,6 +97,7 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
         subtotal,
         total,
         paymentTerms: 'cash',
+        isSelected: false,
       });
 
       toast.success('Vendor quotation added');
@@ -291,7 +293,7 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
             <Button
               onClick={() => {
                 if (onCreatePO && quotationRequest.selectedQuoteId) {
-                  onCreatePO(quotationRequest.id, quotationRequest.selectedQuoteId);
+                  onCreatePO(quotationRequest.id);
                 }
               }}
               className="flex-1"

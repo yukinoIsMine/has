@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -30,7 +30,6 @@ import { useBookings } from '@/hooks/useBookings';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
-import { deleteField } from 'firebase/firestore';
 
 const reservationSchema = z.object({
   bookingId: z.string().optional(),
@@ -63,8 +62,8 @@ export function ReservationFormDialog({ open, onOpenChange, reservation }: Reser
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<ReservationFormData>({
     resolver: zodResolver(reservationSchema),
@@ -82,8 +81,9 @@ export function ReservationFormDialog({ open, onOpenChange, reservation }: Reser
     },
   });
 
-  const bookingId = watch('bookingId');
-  const tableId = watch('tableId');
+  const bookingId = useWatch({ control, name: 'bookingId' });
+  const tableId = useWatch({ control, name: 'tableId' });
+  const numberOfGuests = useWatch({ control, name: 'numberOfGuests' });
 
   useEffect(() => {
     if (reservation) {
@@ -117,7 +117,7 @@ export function ReservationFormDialog({ open, onOpenChange, reservation }: Reser
   const availableTables = tables.filter(t => 
     t.status === 'available' && 
     (!tableId || t.id === tableId) &&
-    t.capacity >= watch('numberOfGuests')
+    t.capacity >= (numberOfGuests || 1)
   );
 
   const onSubmit = async (data: ReservationFormData) => {
@@ -147,7 +147,7 @@ export function ReservationFormDialog({ open, onOpenChange, reservation }: Reser
         if (oldTableId && oldTableId !== newTableId) {
           await updateTable(oldTableId, {
             status: 'available',
-            currentReservationId: deleteField(),
+            currentReservationId: undefined,
           });
         }
 

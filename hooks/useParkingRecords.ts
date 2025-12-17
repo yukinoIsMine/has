@@ -49,7 +49,8 @@ export const useParkingRecords = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'parkingRecords'), {
         ...rest,
         entryTime: Timestamp.fromDate(data.entryTime),
@@ -68,7 +69,8 @@ export const useParkingRecords = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const updateData: Record<string, unknown> = { ...rest, updatedAt: serverTimestamp() };
       if (data.entryTime) updateData.entryTime = Timestamp.fromDate(data.entryTime);
       if (data.exitTime !== undefined) updateData.exitTime = data.exitTime ? Timestamp.fromDate(data.exitTime) : null;
@@ -92,11 +94,13 @@ export const useParkingRecords = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setRecords([]);
+      queueMicrotask(() => setRecords([]));
       return;
     }
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
     const q = query(collection(db, 'hotels', selectedHotel.id, 'parkingRecords'), orderBy('entryTime', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setRecords(snapshot.docs.map(doc => {

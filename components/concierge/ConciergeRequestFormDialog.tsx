@@ -72,7 +72,6 @@ export function ConciergeRequestFormDialog({ open, onOpenChange, request, onSucc
   const { rooms } = useRooms();
   const { user } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedBookingId, setSelectedBookingId] = useState<string>('');
 
   const {
     register,
@@ -158,7 +157,6 @@ export function ConciergeRequestFormDialog({ open, onOpenChange, request, onSucc
     setIsSubmitting(true);
     try {
       const booking = bookingId ? bookings.find(b => b.id === bookingId) : null;
-      const room = booking ? rooms.find(r => r.id === booking.roomId) : null;
 
       const requestData: Omit<ConciergeRequest, 'id' | 'createdAt' | 'updatedAt'> = {
         hotelId: '', // Will be set by hook

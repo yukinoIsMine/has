@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -52,8 +52,8 @@ export function MenuItemFormDialog({ open, onOpenChange, menuItem }: MenuItemFor
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<MenuItemFormData>({
     resolver: zodResolver(menuItemSchema),
@@ -67,7 +67,7 @@ export function MenuItemFormDialog({ open, onOpenChange, menuItem }: MenuItemFor
     },
   });
 
-  const available = watch('available');
+  const available = useWatch({ control, name: 'available' });
 
   useEffect(() => {
     if (menuItem) {
@@ -122,7 +122,7 @@ export function MenuItemFormDialog({ open, onOpenChange, menuItem }: MenuItemFor
 
           <div className="space-y-2">
             <Label htmlFor="category">Category *</Label>
-            <Select value={watch('category')} onValueChange={(value) => setValue('category', value as any)}>
+            <Select value={category} onValueChange={(value) => setValue('category', value as string)}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>

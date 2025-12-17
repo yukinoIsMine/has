@@ -186,27 +186,22 @@ export const useGoodsReceipts = () => {
       if (!grn) return;
 
       const discrepancies: string[] = [];
-      let itemsMatch = true;
-      let quantitiesMatch = true;
-      let pricesMatch = true;
 
       // Compare GRN with PO
       if (Math.abs(grn.totalAmount - poTotal) > 0.01) {
-        pricesMatch = false;
         discrepancies.push(`Total amount mismatch: GRN (${grn.totalAmount}) vs PO (${poTotal})`);
       }
 
       // Compare with invoice if provided
       if (invoiceTotal !== undefined) {
         if (Math.abs(grn.totalAmount - invoiceTotal) > 0.01) {
-          pricesMatch = false;
           discrepancies.push(`Total amount mismatch: GRN (${grn.totalAmount}) vs Invoice (${invoiceTotal})`);
         }
       }
 
       const matchStatus = discrepancies.length === 0 ? 'matched' : 'mismatched';
 
-      const updateData: any = {
+      const updateData: Partial<GoodsReceiptNote> = {
         threeWayMatchStatus: matchStatus,
       };
 
@@ -247,7 +242,6 @@ export const useGoodsReceipts = () => {
         vendor: grn.vendor.name,
         notes: `Auto-generated from GRN ${grn.grnNumber}. PO: ${grn.purchaseOrderNumber}. Items: ${grn.items.length}`,
         createdBy: user.uid,
-        createdAt: new Date(),
       });
     } catch (expenseError) {
       // Log error but don't fail the GRN approval if expense creation fails
@@ -307,12 +301,14 @@ export const useGoodsReceipts = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setGoodsReceipts([]);
+      queueMicrotask(() => setGoodsReceipts([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const goodsReceiptsRef = collection(db, 'hotels', selectedHotel.id, 'procurement_goodsReceipts');
     const q = query(goodsReceiptsRef, orderBy('createdAt', 'desc'));

@@ -36,7 +36,7 @@ const requisitionSchema = z.object({
     productId: z.string().min(1, 'Product is required'),
     productName: z.string(),
     quantity: z.number().min(1, 'Quantity must be at least 1'),
-    unit: z.string().default('units'),
+    unit: z.string().min(1, 'Unit is required'),
     lastOrderPrice: z.number().min(0).optional(),
     estimatedCost: z.number().min(0).optional(),
     justification: z.string().min(1, 'Justification is required'),
@@ -145,10 +145,12 @@ export function RequisitionFormDialog({ open, onOpenChange, requisition, onSucce
         });
         toast.success('Requisition updated successfully');
       } else {
+        const totalEstimatedCost = items.reduce((sum, item) => sum + (item.estimatedCost || 0), 0);
         await createRequisition({
           items,
           departmentHead: data.departmentHead,
           justification: data.justification,
+          totalEstimatedCost,
         });
         toast.success('Requisition created successfully');
       }
@@ -177,10 +179,12 @@ export function RequisitionFormDialog({ open, onOpenChange, requisition, onSucce
           justification: item.justification,
         }));
 
+        const totalEstimatedCost = items.reduce((sum, item) => sum + (item.estimatedCost || 0), 0);
         const id = await createRequisition({
           items,
           departmentHead: data.departmentHead,
           justification: data.justification,
+          totalEstimatedCost,
         });
         await submitRequisition(id);
       } else {
@@ -220,7 +224,7 @@ export function RequisitionFormDialog({ open, onOpenChange, requisition, onSucce
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <form onSubmit={handleSubmit((data) => onSubmit(data))} className="space-y-6">
           <div className="space-y-2">
             <Label>Items *</Label>
             <div className="space-y-4">
@@ -367,7 +371,7 @@ export function RequisitionFormDialog({ open, onOpenChange, requisition, onSucce
               <Button
                 type="button"
                 variant="default"
-                onClick={handleSubmit(handleSubmitForApproval)}
+                onClick={handleSubmit((data) => handleSubmitForApproval(data as unknown as RequisitionFormData))}
                 disabled={isSubmitting || loading}
               >
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

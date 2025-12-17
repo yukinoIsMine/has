@@ -29,11 +29,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { GoodsReceiptNote, QualityInspectionStatus, DeliveryNoteItem } from '@/types';
+import { GoodsReceiptNote, QualityInspectionStatus, DeliveryNoteItem, PurchaseOrder } from '@/types';
 import { useGoodsReceipts } from '@/hooks/useGoodsReceipts';
 import { usePurchaseOrders } from '@/hooks/usePurchaseOrders';
+import { useAuthStore } from '@/stores/authStore';
 import { toast } from 'sonner';
-import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 
 interface GoodsReceiptDialogProps {
@@ -45,9 +46,9 @@ interface GoodsReceiptDialogProps {
 }
 
 export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseOrderId, onSuccess }: GoodsReceiptDialogProps) {
-  const { createGoodsReceipt, updateGoodsReceipt, performQualityInspection, approveGoodsReceipt, loading } = useGoodsReceipts();
+  const { createGoodsReceipt, performQualityInspection, approveGoodsReceipt, loading } = useGoodsReceipts();
   const { getPurchaseOrderById } = usePurchaseOrders();
-  const [po, setPO] = useState<any>(null);
+  const [po, setPO] = useState<PurchaseOrder | null>(null);
   const [deliveryNoteNumber, setDeliveryNoteNumber] = useState('');
   const [grnItems, setGrnItems] = useState<DeliveryNoteItem[]>([]);
   const [qualityStatus, setQualityStatus] = useState<QualityInspectionStatus>('pending');
@@ -144,6 +145,11 @@ export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseO
     }
     try {
       setIsSubmitting(true);
+      const { user } = useAuthStore.getState();
+      if (!user) {
+        toast.error('User not authenticated');
+        return;
+      }
       await createGoodsReceipt({
         purchaseOrderId: poId,
         purchaseOrderNumber: po.poNumber,
@@ -151,6 +157,9 @@ export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseO
         deliveryNoteNumber,
         items: grnItems,
         totalAmount: grnItems.reduce((sum, item) => sum + item.totalPrice, 0),
+        qualityInspectionStatus: 'pending',
+        receivingClerk: user.uid,
+        receivingDate: new Date(),
       });
       toast.success('Goods receipt created successfully');
       onOpenChange(false);
@@ -164,7 +173,7 @@ export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseO
   };
 
   const totalAmount = grnItems.reduce((sum, item) => sum + item.totalPrice, 0);
-  const isPerishable = po?.items?.some((item: any) => 
+  const isPerishable = po?.items?.some((item) => 
     ['food', 'beverage'].includes(item.productName?.toLowerCase() || '')
   );
 

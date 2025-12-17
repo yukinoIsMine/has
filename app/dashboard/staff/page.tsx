@@ -13,7 +13,7 @@ import {
   Mail,
   Shield
 } from 'lucide-react';
-import { collection, query, where, onSnapshot, doc, updateDoc, deleteDoc, getDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useHotelStore } from '@/stores/hotelStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -68,17 +68,19 @@ export default function StaffPage() {
     customRoles.forEach((role) => {
       map[role.id] = role;
     });
-    setRoleMap(map);
+    queueMicrotask(() => setRoleMap(map));
   }, [customRoles]);
 
   useEffect(() => {
     if (!selectedHotel || !user) {
-      setStaff([]);
-      setLoading(false);
+      queueMicrotask(() => {
+        setStaff([]);
+        setLoading(false);
+      });
       return;
     }
     
-    setLoading(true);
+    queueMicrotask(() => setLoading(true));
 
     try {
       // Fetch staff for the selected hotel only
@@ -110,7 +112,7 @@ export default function StaffPage() {
     } catch (error) {
       console.error('Error setting up listeners:', error);
       toast.error('Failed to initialize data listeners.');
-      setLoading(false);
+      queueMicrotask(() => setLoading(false));
     }
   }, [selectedHotel, user]);
 

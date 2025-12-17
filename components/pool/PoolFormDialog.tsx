@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -15,7 +15,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -58,8 +57,8 @@ export function PoolFormDialog({ open, onOpenChange, pool }: PoolFormDialogProps
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<PoolFormData>({
     resolver: zodResolver(poolSchema),
@@ -79,8 +78,8 @@ export function PoolFormDialog({ open, onOpenChange, pool }: PoolFormDialogProps
     },
   });
 
-  const status = watch('status');
-  const lifeguardRequired = watch('lifeguardRequired');
+  const status = useWatch({ control, name: 'status' });
+  const lifeguardRequired = useWatch({ control, name: 'lifeguardRequired' });
 
   useEffect(() => {
     if (pool) {

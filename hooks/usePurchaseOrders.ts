@@ -64,7 +64,7 @@ export const usePurchaseOrders = () => {
       const poNumber = await generatePONumber(selectedHotel.id);
 
       // Convert Date objects to Firestore Timestamps and remove undefined values
-      const firestoreData: any = {
+      const firestoreData: Record<string, unknown> = {
         quotationRequestId: orderData.quotationRequestId,
         selectedQuotationId: orderData.selectedQuotationId,
         purchaseRequisitionId: orderData.purchaseRequisitionId,
@@ -209,12 +209,14 @@ export const usePurchaseOrders = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setPurchaseOrders([]);
+      queueMicrotask(() => setPurchaseOrders([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const purchaseOrdersRef = collection(db, 'hotels', selectedHotel.id, 'procurement_purchaseOrders');
     const q = query(purchaseOrdersRef, orderBy('createdAt', 'desc'));

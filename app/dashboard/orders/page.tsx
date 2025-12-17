@@ -56,7 +56,7 @@ export default function OrdersPage() {
     completed: orders.filter(o => o.status === 'completed').length,
     revenue: orders
       .filter(o => o.status !== 'cancelled')
-      .reduce((sum, o) => sum + (o.total || (o as any).totalAmount || 0), 0),
+      .reduce((sum, o) => sum + (o.total || (o as Order & { totalAmount?: number }).totalAmount || 0), 0),
   };
 
   // Sort orders: newest first
@@ -170,7 +170,7 @@ export default function OrdersPage() {
                       <div>
                         <p className="text-xs text-gray-500 mb-1">Amount</p>
                         <p className="text-lg font-bold text-green-600">
-                          {formatCurrency(order.total || (order as any).totalAmount || 0)}
+                          {formatCurrency(order.total || (order as Order & { totalAmount?: number }).totalAmount || 0)}
                         </p>
                         <Badge 
                           variant="outline" 

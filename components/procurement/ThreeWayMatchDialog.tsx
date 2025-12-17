@@ -12,7 +12,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -22,7 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { GoodsReceiptNote, PurchaseOrder, ThreeWayMatch } from '@/types';
+import { GoodsReceiptNote, PurchaseOrder } from '@/types';
 import { useGoodsReceipts } from '@/hooks/useGoodsReceipts';
 import { usePurchaseOrders } from '@/hooks/usePurchaseOrders';
 import { toast } from 'sonner';
@@ -37,7 +36,7 @@ interface ThreeWayMatchDialogProps {
 }
 
 export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSuccess }: ThreeWayMatchDialogProps) {
-  const { performThreeWayMatch, getGoodsReceiptById } = useGoodsReceipts();
+  const { performThreeWayMatch } = useGoodsReceipts();
   const { getPurchaseOrderById } = usePurchaseOrders();
   const [po, setPO] = useState<PurchaseOrder | null>(null);
   const [invoiceTotal, setInvoiceTotal] = useState<number | undefined>();
@@ -68,14 +67,10 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
     }
     
     const newDiscrepancies: string[] = [];
-    let itemsMatch = true;
-    let quantitiesMatch = true;
-    let pricesMatch = true;
 
     // Compare GRN with PO
     const grnPoDiff = Math.abs(goodsReceipt.totalAmount - purchaseOrder.total);
     if (grnPoDiff > 0.01) {
-      pricesMatch = false;
       newDiscrepancies.push(
         `Total amount mismatch: GRN (${formatCurrency(goodsReceipt.totalAmount)}) vs PO (${formatCurrency(purchaseOrder.total)})`
       );
@@ -83,14 +78,12 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
 
     // Compare item quantities
     if (goodsReceipt.items.length !== purchaseOrder.items.length) {
-      itemsMatch = false;
       newDiscrepancies.push('Item count mismatch between GRN and PO');
     } else {
       for (let i = 0; i < goodsReceipt.items.length; i++) {
         const grnItem = goodsReceipt.items[i];
         const poItem = purchaseOrder.items[i];
         if (grnItem.orderedQuantity !== poItem.quantity) {
-          quantitiesMatch = false;
           newDiscrepancies.push(
             `Quantity mismatch for ${grnItem.productName}: Ordered ${poItem.quantity}, Received ${grnItem.orderedQuantity}`
           );
@@ -132,7 +125,6 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
       
       const grnInvoiceDiff = Math.abs(grnAmount - invoiceAmount);
       if (grnInvoiceDiff > 0.01) {
-        pricesMatch = false;
         newDiscrepancies.push(
           `Total amount mismatch: GRN (${formatCurrency(grnAmount)}) vs Invoice (${formatCurrency(invoiceAmount)})`
         );
@@ -141,7 +133,6 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
       // Also compare PO with Invoice
       const poInvoiceDiff = Math.abs(poAmount - invoiceAmount);
       if (poInvoiceDiff > 0.01) {
-        pricesMatch = false;
         newDiscrepancies.push(
           `Total amount mismatch: PO (${formatCurrency(poAmount)}) vs Invoice (${formatCurrency(invoiceAmount)})`
         );
@@ -158,20 +149,20 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
     
     setMatchStatus(status);
     setDiscrepancies(newDiscrepancies);
-  }, [goodsReceipt]);
+  }, [goodsReceipt, invoiceTotal]);
 
-  const loadPurchaseOrder = async () => {
+  const loadPurchaseOrder = useCallback(async () => {
     if (!goodsReceipt) return;
     try {
       const purchaseOrder = await getPurchaseOrderById(goodsReceipt.purchaseOrderId);
       if (purchaseOrder) {
-        setPO(purchaseOrder);
+        queueMicrotask(() => setPO(purchaseOrder));
         // Don't call performMatch here - let useEffect handle it
       }
     } catch (err) {
       console.error('Error loading purchase order:', err);
     }
-  };
+  }, [goodsReceipt, getPurchaseOrderById]);
 
   useEffect(() => {
     if (goodsReceipt) {
@@ -182,7 +173,7 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
       setMatchStatus('pending');
       setDiscrepancies([]);
     }
-  }, [goodsReceipt]);
+  }, [goodsReceipt, loadPurchaseOrder]);
 
   // Update ref when invoiceTotal changes
   useEffect(() => {
@@ -333,7 +324,7 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
                     <div className="font-mono text-xs bg-gray-100 p-1 rounded space-y-1">
                       <p>Stored numeric: {invoiceTotal}</p>
                       <p>Type: {typeof invoiceTotal}</p>
-                      <p>Input string: "{invoiceInputValue}"</p>
+                      <p>Input string: &quot;{invoiceInputValue}&quot;</p>
                       <p>Parsed from input: {Number(invoiceInputValue.replace(/,/g, ''))}</p>
                     </div>
                   </div>

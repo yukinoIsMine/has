@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -49,8 +49,8 @@ export function ParkingSpaceDialog({ open, onOpenChange, space }: ParkingSpaceDi
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<SpaceFormData>({
     resolver: zodResolver(spaceSchema),
@@ -62,8 +62,8 @@ export function ParkingSpaceDialog({ open, onOpenChange, space }: ParkingSpaceDi
     },
   });
 
-  const type = watch('type');
-  const status = watch('status');
+  const type = useWatch({ control, name: 'type' });
+  const status = useWatch({ control, name: 'status' });
 
   useEffect(() => {
     if (space) {

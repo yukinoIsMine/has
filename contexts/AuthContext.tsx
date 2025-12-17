@@ -12,6 +12,8 @@ interface AuthContextType {
   loading: boolean;
 }
 
+type ErrorDetails = Record<string, string | undefined>;
+
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
@@ -74,12 +76,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
           // Log error details only if there's useful information
           if (error instanceof Error) {
-            const errorDetails: Record<string, any> = {};
+            const errorDetails: ErrorDetails = {};
             if (error.message) {
               errorDetails.message = error.message;
             }
-            if ((error as any).code) {
-              errorDetails.code = (error as any).code;
+            if ('code' in error && typeof (error as { code?: string }).code === 'string') {
+              errorDetails.code = (error as { code: string }).code;
             }
             if (error.stack) {
               errorDetails.stack = error.stack;
@@ -92,12 +94,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           } else if (error) {
             // For non-Error objects, try to extract useful info
-            const errorInfo: Record<string, any> = {
+            const errorInfo: ErrorDetails = {
               type: typeof error,
             };
             if (error && typeof error === 'object') {
-              if ('code' in error) errorInfo.code = (error as any).code;
-              if ('message' in error) errorInfo.message = (error as any).message;
+              if ('code' in error && typeof (error as { code?: string }).code === 'string') {
+                errorInfo.code = (error as { code: string }).code;
+              }
+              if ('message' in error && typeof (error as { message?: string }).message === 'string') {
+                errorInfo.message = (error as { message: string }).message;
+              }
             }
             if (Object.keys(errorInfo).length > 1 || errorInfo.code || errorInfo.message) {
               console.error('Error fetching user data:', errorInfo);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -57,8 +57,8 @@ export function TreatmentFormDialog({ open, onOpenChange, treatment }: Treatment
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<TreatmentFormData>({
     resolver: zodResolver(treatmentSchema),
@@ -75,8 +75,9 @@ export function TreatmentFormDialog({ open, onOpenChange, treatment }: Treatment
     },
   });
 
-  const isPackage = watch('isPackage');
-  const category = watch('category');
+  const isPackage = useWatch({ control, name: 'isPackage' });
+  const category = useWatch({ control, name: 'category' });
+  const packageTreatments = useWatch({ control, name: 'packageTreatments' }) || [];
 
   useEffect(() => {
     if (open) {
@@ -155,7 +156,7 @@ export function TreatmentFormDialog({ open, onOpenChange, treatment }: Treatment
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit((data) => onSubmit(data as unknown as TreatmentFormData))} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="name">Treatment Name *</Label>
@@ -269,7 +270,6 @@ export function TreatmentFormDialog({ open, onOpenChange, treatment }: Treatment
               <Label>Package Treatments</Label>
               <div className="space-y-2 max-h-40 overflow-y-auto border rounded-lg p-3">
                 {availableTreatments.map((t) => {
-                  const packageTreatments = watch('packageTreatments') || [];
                   const isSelected = packageTreatments.includes(t.id);
                   return (
                     <div key={t.id} className="flex items-center space-x-2">
@@ -302,7 +302,7 @@ export function TreatmentFormDialog({ open, onOpenChange, treatment }: Treatment
             <div className="flex items-center space-x-2">
               <Checkbox
                 id="isActive"
-                checked={watch('isActive')}
+                checked={isActive}
                 onCheckedChange={(checked) => setValue('isActive', checked as boolean)}
               />
               <Label htmlFor="isActive" className="font-normal cursor-pointer">

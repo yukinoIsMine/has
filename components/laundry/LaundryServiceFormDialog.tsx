@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -86,17 +86,15 @@ const defaultPrices: Record<LaundryItemType, number> = {
 
 export function LaundryServiceFormDialog({ open, onOpenChange, service, onSuccess }: LaundryServiceFormDialogProps) {
   const { createService, updateService, loading } = useLaundryServices();
-  const { bookings, getBookingById } = useBookings();
+  const { bookings } = useBookings();
   const { rooms } = useRooms();
   const { user } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedBookingId, setSelectedBookingId] = useState<string>('');
 
   const {
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
     control,
     formState: { errors },
@@ -121,12 +119,13 @@ export function LaundryServiceFormDialog({ open, onOpenChange, service, onSucces
     name: 'items',
   });
 
-  const bookingId = watch('bookingId');
-  const paymentMethod = watch('paymentMethod');
-  const paid = watch('paid');
-  const items = watch('items');
-  const tax = watch('tax');
-  const serviceCharge = watch('serviceCharge');
+  const bookingId = useWatch({ control, name: 'bookingId' });
+  const paymentMethod = useWatch({ control, name: 'paymentMethod' });
+  const paid = useWatch({ control, name: 'paid' });
+  const items = useWatch({ control, name: 'items' });
+  const tax = useWatch({ control, name: 'tax' });
+  const serviceCharge = useWatch({ control, name: 'serviceCharge' });
+  const serviceType = useWatch({ control, name: 'serviceType' });
 
   // Calculate subtotal from items
   const subtotal = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
@@ -245,7 +244,7 @@ export function LaundryServiceFormDialog({ open, onOpenChange, service, onSucces
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit((data) => onSubmit(data as unknown as LaundryServiceFormData))} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="guestName">Guest Name *</Label>
@@ -262,7 +261,7 @@ export function LaundryServiceFormDialog({ open, onOpenChange, service, onSucces
             <div className="space-y-2">
               <Label htmlFor="serviceType">Service Type *</Label>
               <Select
-                value={watch('serviceType')}
+                value={serviceType}
                 onValueChange={(value) => setValue('serviceType', value as LaundryServiceType)}
               >
                 <SelectTrigger>
@@ -332,7 +331,7 @@ export function LaundryServiceFormDialog({ open, onOpenChange, service, onSucces
                 <div className="col-span-3 space-y-1">
                   <Label className="text-xs">Item Type</Label>
                   <Select
-                    value={watch(`items.${index}.itemType`)}
+                    value={items?.[index]?.itemType || ''}
                     onValueChange={(value) => {
                       setValue(`items.${index}.itemType`, value as LaundryItemType);
                       updateItemPrice(index, value as LaundryItemType);
@@ -381,7 +380,7 @@ export function LaundryServiceFormDialog({ open, onOpenChange, service, onSucces
                 <div className="col-span-1 space-y-1">
                   <Label className="text-xs">Total</Label>
                   <div className="text-sm font-medium pt-2">
-                    {formatCurrency((watch(`items.${index}.quantity`) || 0) * (watch(`items.${index}.price`) || 0))}
+                    {formatCurrency((items?.[index]?.quantity || 0) * (items?.[index]?.price || 0))}
                   </div>
                 </div>
                 <div className="col-span-1">

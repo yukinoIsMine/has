@@ -53,7 +53,8 @@ export const useSpaAppointments = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'spaAppointments'), {
         ...rest,
         appointmentDate: Timestamp.fromDate(data.appointmentDate),
@@ -73,7 +74,8 @@ export const useSpaAppointments = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const updateData: Record<string, unknown> = { ...rest, updatedAt: serverTimestamp() };
       if (data.appointmentDate) updateData.appointmentDate = Timestamp.fromDate(data.appointmentDate);
       if (data.startTime) updateData.startTime = Timestamp.fromDate(data.startTime);

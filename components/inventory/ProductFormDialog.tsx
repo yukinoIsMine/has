@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -53,8 +53,8 @@ export function ProductFormDialog({ open, onOpenChange, product }: ProductFormDi
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<ProductFormData>({
     resolver: zodResolver(productSchema),
@@ -69,7 +69,7 @@ export function ProductFormDialog({ open, onOpenChange, product }: ProductFormDi
     },
   });
 
-  const category = watch('category');
+  const category = useWatch({ control, name: 'category' });
 
   useEffect(() => {
     if (product) {

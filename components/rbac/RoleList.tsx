@@ -25,7 +25,6 @@ import { useCustomRoles } from '@/hooks/useCustomRoles';
 import { RoleManagementDialog } from './RoleManagementDialog';
 import { CustomRole } from '@/types';
 import { Edit, Trash2, Plus, Users } from 'lucide-react';
-import { toast } from 'sonner';
 
 export function RoleList() {
   const { roles, loading, deleteRole, getRoleUsage } = useCustomRoles();
@@ -224,7 +223,7 @@ export function RoleList() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Role</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete the role "{roleToDelete?.name}"? This action cannot be undone.
+              Are you sure you want to delete the role &quot;{roleToDelete?.name}&quot;? This action cannot be undone.
               {roleUsage[roleToDelete?.id || ''] > 0 && (
                 <span className="block mt-2 text-red-600 font-medium">
                   This role is currently assigned to {roleUsage[roleToDelete?.id || '']} user(s).

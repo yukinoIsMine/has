@@ -70,11 +70,10 @@ interface AppointmentFormDialogProps {
 export function AppointmentFormDialog({ open, onOpenChange, appointment }: AppointmentFormDialogProps) {
   const { createAppointment, updateAppointment, loading } = useSpaAppointments();
   const { treatments } = useSpaTreatments();
-  const { bookings, getBookingById } = useBookings();
+  const { bookings } = useBookings();
   const { rooms } = useRooms();
   const { user } = useAuthStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [selectedBookingId, setSelectedBookingId] = useState<string>('');
 
   const {
     register,
@@ -137,14 +136,8 @@ export function AppointmentFormDialog({ open, onOpenChange, appointment }: Appoi
     if (treatmentId && appointmentDate && startTime) {
       const treatment = treatments.find(t => t.id === treatmentId);
       if (treatment) {
-        const [hours, minutes] = startTime.split(':').map(Number);
-        const startDateTime = new Date(`${appointmentDate}T${startTime}:00`);
-        const endDateTime = new Date(startDateTime.getTime() + treatment.duration * 60000);
-        
-        // Format end time as HH:MM
-        const endHours = endDateTime.getHours().toString().padStart(2, '0');
-        const endMinutes = endDateTime.getMinutes().toString().padStart(2, '0');
-        // Note: endTime will be set when we submit, but we can show it in the UI
+        // Calculate end time - will be set when we submit
+        // Note: endTime calculation is done in onSubmit handler
       }
     }
   }, [treatmentId, appointmentDate, startTime, treatments]);
@@ -186,7 +179,6 @@ export function AppointmentFormDialog({ open, onOpenChange, appointment }: Appoi
       }
 
       // Calculate endTime from startTime + duration
-      const [hours, minutes] = data.startTime.split(':').map(Number);
       const appointmentDateObj = new Date(`${data.appointmentDate}T${data.startTime}:00`);
       const startTimeObj = new Date(appointmentDateObj);
       const endTimeObj = new Date(startTimeObj.getTime() + treatment.duration * 60000);

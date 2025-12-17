@@ -54,7 +54,8 @@ export const useFitnessMembers = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = memberData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = memberData;
       
       // Calculate isActive based on current date vs end date
       const now = new Date();
@@ -102,7 +103,8 @@ export const useFitnessMembers = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = memberData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = memberData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -152,12 +154,14 @@ export const useFitnessMembers = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setMembers([]);
+      queueMicrotask(() => setMembers([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const membersRef = collection(db, 'hotels', selectedHotel.id, 'fitnessMembers');
     const q = query(membersRef, orderBy('createdAt', 'desc'));

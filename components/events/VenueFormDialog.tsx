@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -55,8 +55,8 @@ export function VenueFormDialog({ open, onOpenChange, venue }: VenueFormDialogPr
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<VenueFormData>({
     resolver: zodResolver(venueSchema),
@@ -72,8 +72,8 @@ export function VenueFormDialog({ open, onOpenChange, venue }: VenueFormDialogPr
     },
   });
 
-  const amenities = watch('amenities');
-  const isActive = watch('isActive');
+  const amenities = useWatch({ control, name: 'amenities' });
+  const isActive = useWatch({ control, name: 'isActive' });
 
   useEffect(() => {
     if (venue) {
@@ -152,7 +152,7 @@ export function VenueFormDialog({ open, onOpenChange, venue }: VenueFormDialogPr
           <div className="space-y-2">
             <Label htmlFor="type">Venue Type *</Label>
             <Select
-              value={watch('type')}
+              value={venueType}
               onValueChange={(value) => setValue('type', value as VenueType)}
               disabled={loading}
             >

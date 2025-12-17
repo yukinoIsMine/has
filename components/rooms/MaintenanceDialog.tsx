@@ -79,8 +79,7 @@ export function MaintenanceDialog({ open, onOpenChange, room }: MaintenanceDialo
     maintenanceLogs, 
     reportIssue, 
     updateMaintenanceStatus, 
-    assignMaintenance,
-    updateEstimatedCost 
+    assignMaintenance
   } = useMaintenance();
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('history');
@@ -138,7 +137,7 @@ export function MaintenanceDialog({ open, onOpenChange, room }: MaintenanceDialo
     setLoading(true);
     try {
       // Build maintenance data, only including fields with actual values (no undefined)
-      const maintenanceData: any = {
+      const maintenanceData: Omit<MaintenanceRequest, 'id' | 'createdAt' | 'updatedAt'> = {
         roomId: room.id,
         roomNumber: room.number,
         issueType,
@@ -177,7 +176,7 @@ export function MaintenanceDialog({ open, onOpenChange, room }: MaintenanceDialo
     try {
       await assignMaintenance(logId, staffId, staffMember.name);
       toast.success('Maintenance assigned successfully');
-    } catch (error) {
+    } catch {
       toast.error('Failed to assign maintenance');
     } finally {
       setLoading(false);
@@ -200,7 +199,7 @@ export function MaintenanceDialog({ open, onOpenChange, room }: MaintenanceDialo
       setSelectedLog(null);
       setResolutionNotes('');
       setActualCost('');
-    } catch (error) {
+    } catch {
       toast.error('Failed to update status');
     } finally {
       setLoading(false);

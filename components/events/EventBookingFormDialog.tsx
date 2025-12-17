@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -67,8 +67,8 @@ export function EventBookingFormDialog({ open, onOpenChange, booking }: EventBoo
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<EventBookingFormData>({
     resolver: zodResolver(eventBookingSchema),
@@ -92,11 +92,12 @@ export function EventBookingFormDialog({ open, onOpenChange, booking }: EventBoo
   });
 
   const selectedVenue = venues.find(v => v.id === selectedVenueId);
-  const cateringRequired = watch('cateringRequired');
-  const numberOfAttendees = watch('numberOfAttendees');
-  const eventDate = watch('eventDate');
-  const startTime = watch('startTime');
-  const endTime = watch('endTime');
+  const cateringRequired = useWatch({ control, name: 'cateringRequired' });
+  const numberOfAttendees = useWatch({ control, name: 'numberOfAttendees' });
+  const eventDate = useWatch({ control, name: 'eventDate' });
+  const startTime = useWatch({ control, name: 'startTime' });
+  const endTime = useWatch({ control, name: 'endTime' });
+  const setupType = useWatch({ control, name: 'setupType' });
 
   // Calculate total cost when venue, date/time, or attendees change
   useEffect(() => {
@@ -132,7 +133,7 @@ export function EventBookingFormDialog({ open, onOpenChange, booking }: EventBoo
   useEffect(() => {
     if (booking) {
       setValue('venueId', booking.venueId);
-      setSelectedVenueId(booking.venueId);
+      queueMicrotask(() => setSelectedVenueId(booking.venueId));
       setValue('eventName', booking.eventName);
       setValue('organizerName', booking.organizerName);
       setValue('organizerEmail', booking.organizerEmail);
@@ -149,7 +150,7 @@ export function EventBookingFormDialog({ open, onOpenChange, booking }: EventBoo
       setValue('depositPaid', booking.depositPaid || 0);
     } else {
       reset();
-      setSelectedVenueId('');
+      queueMicrotask(() => setSelectedVenueId(''));
     }
   }, [booking, setValue, reset]);
 
@@ -372,7 +373,7 @@ export function EventBookingFormDialog({ open, onOpenChange, booking }: EventBoo
             <div className="space-y-2">
               <Label htmlFor="setupType">Setup Type</Label>
               <Select
-                value={watch('setupType') || ''}
+                value={setupType || ''}
                 onValueChange={(value) => setValue('setupType', value)}
                 disabled={loading}
               >

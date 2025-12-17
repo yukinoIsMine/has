@@ -8,8 +8,7 @@ import {
   updateDoc, 
   deleteDoc,
   serverTimestamp,
-  orderBy,
-  where
+  orderBy
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { HousekeepingTask, HousekeepingTaskStatus } from '@/types';
@@ -150,12 +149,14 @@ export const useHousekeeping = () => {
   // Real-time listener for all tasks
   useEffect(() => {
     if (!selectedHotel) {
-      setTasks([]);
+      queueMicrotask(() => setTasks([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const tasksRef = collection(db, 'hotels', selectedHotel.id, 'housekeeping_tasks');
     const q = query(tasksRef, orderBy('scheduledDate', 'desc'));

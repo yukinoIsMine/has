@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { FitnessAccess, PaymentMethod } from '@/types';
+import { FitnessAccess } from '@/types';
 import { useFitnessAccess } from '@/hooks/useFitnessAccess';
 import { toast } from 'sonner';
 import { Loader2, Banknote, CreditCard, CheckCircle2 } from 'lucide-react';
@@ -26,7 +26,7 @@ interface FitnessPaymentDialogProps {
 }
 
 export function FitnessPaymentDialog({ open, onOpenChange, access }: FitnessPaymentDialogProps) {
-  const { processPayment, loading } = useFitnessAccess();
+  const { processPayment } = useFitnessAccess();
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash');
   const [cashReceived, setCashReceived] = useState('');
   const [submitting, setSubmitting] = useState(false);

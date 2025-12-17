@@ -17,12 +17,14 @@ export const useMiniBarConsumption = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setConsumptions([]);
+      queueMicrotask(() => setConsumptions([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const consumptionRef = collection(db, 'hotels', selectedHotel.id, 'minibar_consumption');
     const q = query(consumptionRef, orderBy('createdAt', 'desc'));

@@ -22,8 +22,8 @@ export function useRequirePermission(module: string, submodule?: string) {
 
     // Check permission
     const hasAccess = submodule
-      ? hasPermission(module as any, submodule)
-      : hasPermission(module as any);
+      ? hasPermission(module as keyof RolePermissions, submodule)
+      : hasPermission(module as keyof RolePermissions);
 
     if (!hasAccess) {
       router.push('/dashboard/access-denied');

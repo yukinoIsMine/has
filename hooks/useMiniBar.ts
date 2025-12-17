@@ -1,14 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   collection, 
   query, 
   onSnapshot,
   doc, 
   getDoc,
-  addDoc, 
-  updateDoc,
   serverTimestamp,
-  orderBy,
   runTransaction,
   where
 } from 'firebase/firestore';
@@ -24,7 +21,7 @@ export const useMiniBar = (roomId?: string) => {
   const { selectedHotel } = useHotelStore();
 
   // Get current mini-bar items from room document
-  const getMiniBarItems = async (targetRoomId: string): Promise<MiniBarItem[]> => {
+  const getMiniBarItems = useCallback(async (targetRoomId: string): Promise<MiniBarItem[]> => {
     if (!selectedHotel) return [];
     
     try {
@@ -40,7 +37,7 @@ export const useMiniBar = (roomId?: string) => {
       console.error('Error fetching mini-bar items:', err);
       return [];
     }
-  };
+  }, [selectedHotel]);
 
   // Stock mini-bar with items from inventory
   const stockMiniBar = async (
@@ -247,12 +244,14 @@ export const useMiniBar = (roomId?: string) => {
   // Real-time listener for consumption history
   useEffect(() => {
     if (!selectedHotel || !roomId) {
-      setConsumptionHistory([]);
+      queueMicrotask(() => setConsumptionHistory([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const consumptionRef = collection(db, 'hotels', selectedHotel.id, 'minibar_consumption');
     const q = query(
@@ -290,7 +289,7 @@ export const useMiniBar = (roomId?: string) => {
   // Fetch mini-bar items when roomId changes
   useEffect(() => {
     if (!selectedHotel || !roomId) {
-      setMiniBarItems([]);
+      queueMicrotask(() => setMiniBarItems([]));
       return;
     }
 
@@ -311,7 +310,7 @@ export const useMiniBar = (roomId?: string) => {
     });
 
     return () => unsubscribe();
-  }, [selectedHotel, roomId]);
+  }, [selectedHotel, roomId, getMiniBarItems]);
 
   return {
     miniBarItems,

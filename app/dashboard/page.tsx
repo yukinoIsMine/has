@@ -29,6 +29,7 @@ import { useFitnessAccess } from '@/hooks/useFitnessAccess';
 import { useFitnessMembers } from '@/hooks/useFitnessMembers';
 import { useUnexpectedIncome } from '@/hooks/useUnexpectedIncome';
 import { formatCurrency } from '@/lib/utils';
+import { Order } from '@/types';
 import Link from 'next/link';
 
 export default function DashboardPage() {
@@ -65,7 +66,7 @@ export default function DashboardPage() {
     const fbRevenue = orders
       .filter(o => o.status !== 'cancelled')
       .reduce((sum, o) => {
-        const orderTotal = Number(o.total || (o as any).totalAmount) || 0;
+        const orderTotal = Number(o.total || (o as Order & { totalAmount?: number }).totalAmount) || 0;
         
         // If order is charged to a booking, only count if booking is checked_out
         if (o.bookingId) {
@@ -300,6 +301,7 @@ export default function DashboardPage() {
       conciergeRevenue,
       laundryRevenue,
       spaRevenue,
+      restaurantRevenue,
       poolRevenue,
       fitnessRevenue,
       unexpectedIncomeRevenue,

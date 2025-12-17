@@ -51,7 +51,8 @@ export const usePools = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = poolData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = poolData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'pools'), {
         ...dataWithoutHotelId,
@@ -73,7 +74,8 @@ export const usePools = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = poolData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = poolData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -105,12 +107,14 @@ export const usePools = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setPools([]);
+      queueMicrotask(() => setPools([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const poolsRef = collection(db, 'hotels', selectedHotel.id, 'pools');
     const q = query(poolsRef, orderBy('createdAt', 'desc'));

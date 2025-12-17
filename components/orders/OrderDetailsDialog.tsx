@@ -154,7 +154,7 @@ export function OrderDetailsDialog({ open, onOpenChange, order }: OrderDetailsDi
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
                 <span className="text-gray-600">Subtotal</span>
-                <span className="font-medium">{formatCurrency(order.subtotal || (order as any).totalAmount || order.total || 0)}</span>
+                <span className="font-medium">{formatCurrency(order.subtotal || (order as Order & { totalAmount?: number }).totalAmount || order.total || 0)}</span>
               </div>
               {order.tax > 0 && (
                 <div className="flex justify-between text-sm">
@@ -171,7 +171,7 @@ export function OrderDetailsDialog({ open, onOpenChange, order }: OrderDetailsDi
               <Separator />
               <div className="flex justify-between items-center text-xl">
                 <span className="font-bold">Total</span>
-                <span className="font-bold text-green-600">{formatCurrency(order.total || (order as any).totalAmount || 0)}</span>
+                <span className="font-bold text-green-600">{formatCurrency(order.total || (order as Order & { totalAmount?: number }).totalAmount || 0)}</span>
               </div>
               <div className="flex justify-between items-center text-sm pt-2">
                 <span className="text-gray-600">Payment Status</span>

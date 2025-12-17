@@ -54,7 +54,8 @@ export const useLaundryServices = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       
       // Filter out undefined values (Firestore doesn't accept undefined)
       const cleanData: Record<string, unknown> = {};
@@ -85,7 +86,8 @@ export const useLaundryServices = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       
       // Filter out undefined values (Firestore doesn't accept undefined)
       const updateData: Record<string, unknown> = { updatedAt: serverTimestamp() };

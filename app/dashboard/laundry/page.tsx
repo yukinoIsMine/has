@@ -106,7 +106,7 @@ export default function LaundryPage() {
       toast.success('Laundry service deleted successfully');
       setDeleteDialogOpen(false);
       setServiceToDelete(null);
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete laundry service');
     }
   };
@@ -115,7 +115,7 @@ export default function LaundryPage() {
     try {
       await updateServiceStatus(id, status);
       toast.success('Service status updated successfully');
-    } catch (err) {
+    } catch {
       toast.error('Failed to update service status');
     }
   };

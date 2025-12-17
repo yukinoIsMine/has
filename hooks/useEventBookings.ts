@@ -50,7 +50,8 @@ export const useEventBookings = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'eventBookings'), {
         ...rest,
         eventDate: Timestamp.fromDate(data.eventDate),
@@ -70,7 +71,8 @@ export const useEventBookings = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const updateData: Record<string, unknown> = { ...rest, updatedAt: serverTimestamp() };
       if (data.eventDate) updateData.eventDate = Timestamp.fromDate(data.eventDate);
       if (data.startTime) updateData.startTime = Timestamp.fromDate(data.startTime);
@@ -99,11 +101,13 @@ export const useEventBookings = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setBookings([]);
+      queueMicrotask(() => setBookings([]));
       return;
     }
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
     // Use single orderBy to avoid composite index requirement
     const q = query(collection(db, 'hotels', selectedHotel.id, 'eventBookings'), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {

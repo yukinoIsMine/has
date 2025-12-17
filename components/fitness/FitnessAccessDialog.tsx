@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -71,8 +71,8 @@ export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAcces
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<AccessFormData>({
     resolver: zodResolver(accessSchema),
@@ -87,9 +87,10 @@ export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAcces
     },
   });
 
-  const bookingId = watch('bookingId');
-  const accessType = watch('accessType');
-  const memberId = watch('memberId');
+  const bookingId = useWatch({ control, name: 'bookingId' });
+  const accessType = useWatch({ control, name: 'accessType' });
+  const memberId = useWatch({ control, name: 'memberId' });
+  const equipmentUsed = useWatch({ control, name: 'equipmentUsed' }) || [];
   const activeMembers = getActiveMembers();
 
   useEffect(() => {
@@ -143,7 +144,7 @@ export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAcces
         }
       } else {
         // Check in
-        const accessData: any = {
+        const accessData: Omit<FitnessAccess, 'id' | 'createdAt' | 'updatedAt'> = {
           ...data,
           hotelId: '', // Will be set by hook
           checkInTime: new Date(),
@@ -306,7 +307,6 @@ export function FitnessAccessDialog({ open, onOpenChange, access }: FitnessAcces
                   <p className="text-sm text-gray-500">No available equipment</p>
                 ) : (
                   availableEquipment.map((eq) => {
-                    const equipmentUsed = watch('equipmentUsed') || [];
                     const isSelected = equipmentUsed.includes(eq.id);
                     return (
                       <label key={eq.id} className="flex items-center space-x-2 cursor-pointer">

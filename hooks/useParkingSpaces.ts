@@ -9,11 +9,10 @@ import {
   updateDoc, 
   deleteDoc, 
   serverTimestamp,
-  orderBy,
-  deleteField,
+  orderBy
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { ParkingSpace, ParkingStatus } from '@/types';
+import { ParkingSpace } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
 
 export const useParkingSpaces = () => {
@@ -40,7 +39,8 @@ export const useParkingSpaces = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'parkingSpaces'), {
         ...rest,
         createdAt: serverTimestamp(),
@@ -57,7 +57,8 @@ export const useParkingSpaces = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, currentVehicleId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, currentVehicleId, ...rest } = data;
       const updateData: Record<string, unknown> = {
         ...rest,
         updatedAt: serverTimestamp(),
@@ -90,11 +91,13 @@ export const useParkingSpaces = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setSpaces([]);
+      queueMicrotask(() => setSpaces([]));
       return;
     }
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
     const q = query(collection(db, 'hotels', selectedHotel.id, 'parkingSpaces'), orderBy('spaceNumber', 'asc'));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       setSpaces(snapshot.docs.map(doc => ({

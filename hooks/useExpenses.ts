@@ -13,7 +13,7 @@ import {
   Timestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { Expense, ExpenseCategory } from '@/types';
+import { Expense } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
 
 export const useExpenses = () => {
@@ -58,7 +58,8 @@ export const useExpenses = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = expenseData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = expenseData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'expenses'), {
         ...dataWithoutHotelId,
@@ -82,7 +83,8 @@ export const useExpenses = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = expenseData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = expenseData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -121,12 +123,14 @@ export const useExpenses = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setExpenses([]);
+      queueMicrotask(() => setExpenses([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     // Use subcollection: hotels/{hotelId}/expenses
     const expensesRef = collection(db, 'hotels', selectedHotel.id, 'expenses');

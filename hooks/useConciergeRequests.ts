@@ -50,7 +50,8 @@ export const useConciergeRequests = () => {
     if (!selectedHotel) throw new Error('No hotel selected');
     setError(null);
     try {
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'conciergeRequests'), {
         ...rest,
         completedAt: data.completedAt ? Timestamp.fromDate(data.completedAt) : null,
@@ -74,7 +75,8 @@ export const useConciergeRequests = () => {
         throw new Error('Request not found');
       }
 
-      const { hotelId: _hotelId, ...rest } = data;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...rest } = data;
       const updateData: Record<string, unknown> = { ...rest, updatedAt: serverTimestamp() };
       
       if (data.completedAt !== undefined) {

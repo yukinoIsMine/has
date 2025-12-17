@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -58,8 +58,8 @@ export function PoolAccessDialog({ open, onOpenChange, access }: PoolAccessDialo
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<AccessFormData>({
     resolver: zodResolver(accessSchema),
@@ -73,9 +73,9 @@ export function PoolAccessDialog({ open, onOpenChange, access }: PoolAccessDialo
     },
   });
 
-  const bookingId = watch('bookingId');
-  const poolId = watch('poolId');
-  const numberOfGuests = watch('numberOfGuests') || 1;
+  const bookingId = useWatch({ control, name: 'bookingId' });
+  const poolId = useWatch({ control, name: 'poolId' });
+  const numberOfGuests = useWatch({ control, name: 'numberOfGuests' }) || 1;
 
   useEffect(() => {
     if (access) {

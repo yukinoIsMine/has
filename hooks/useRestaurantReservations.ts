@@ -10,9 +10,7 @@ import {
   deleteDoc, 
   serverTimestamp,
   orderBy,
-  Timestamp,
-  where,
-  deleteField
+  Timestamp
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { RestaurantReservation, ReservationStatus } from '@/types';
@@ -61,7 +59,8 @@ export const useRestaurantReservations = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = reservationData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = reservationData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'restaurantReservations'), {
         ...dataWithoutHotelId,
@@ -102,7 +101,8 @@ export const useRestaurantReservations = () => {
         }
       }
 
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = reservationData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = reservationData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -132,7 +132,7 @@ export const useRestaurantReservations = () => {
         try {
           await updateTable(tableIdToUpdate, {
             status: 'available',
-            currentReservationId: deleteField(),
+            currentReservationId: undefined,
           });
           console.log(`Table ${tableIdToUpdate} status updated to available after completing reservation ${id}`);
         } catch (tableError) {
@@ -203,7 +203,7 @@ export const useRestaurantReservations = () => {
       try {
         await updateTable(tableId, {
           status: 'available',
-          currentReservationId: deleteField(),
+          currentReservationId: undefined,
         });
       } catch (tableError) {
         console.error('Error updating table status after completing reservation:', tableError);
@@ -226,7 +226,7 @@ export const useRestaurantReservations = () => {
     if (reservation.tableId) {
       await updateTable(reservation.tableId, {
         status: 'available',
-        currentReservationId: deleteField(),
+        currentReservationId: undefined,
       });
     }
   };
@@ -245,7 +245,7 @@ export const useRestaurantReservations = () => {
       if (reservation?.tableId) {
         await updateTable(reservation.tableId, {
           status: 'available',
-          currentReservationId: deleteField(),
+          currentReservationId: undefined,
         });
       }
 
@@ -260,12 +260,14 @@ export const useRestaurantReservations = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setReservations([]);
+      queueMicrotask(() => setReservations([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const reservationsRef = collection(db, 'hotels', selectedHotel.id, 'restaurantReservations');
     // Order by reservationDate only to avoid requiring a composite index

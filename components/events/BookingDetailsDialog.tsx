@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { EventBooking, EventStatus } from '@/types';
 import { formatCurrency } from '@/lib/utils';
-import { Edit, Trash2, X, Calendar, Clock, Users, MapPin, Mail, Phone, DollarSign } from 'lucide-react';
+import { Edit, Trash2, X, Calendar, Clock, Users, MapPin, Mail, Phone } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -58,7 +58,7 @@ export function BookingDetailsDialog({
     try {
       await updateBookingStatus(booking.id, newStatus);
       toast.success(`Booking status updated to ${newStatus}`);
-    } catch (error) {
+    } catch {
       toast.error('Failed to update status');
     } finally {
       setStatusChanging(false);

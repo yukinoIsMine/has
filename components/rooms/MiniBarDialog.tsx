@@ -9,10 +9,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Room, Product } from '@/types';
+import { Room } from '@/types';
 import { useMiniBar } from '@/hooks/useMiniBar';
 import { useInventory } from '@/hooks/useInventory';
 import { useBookings } from '@/hooks/useBookings';
@@ -38,7 +37,7 @@ interface MiniBarDialogProps {
 
 export function MiniBarDialog({ open, onOpenChange, room }: MiniBarDialogProps) {
   const { user } = useAuthStore();
-  const { miniBarItems, consumptionHistory, stockMiniBar, recordConsumption, getMiniBarItems } = useMiniBar(room?.id);
+  const { miniBarItems, consumptionHistory, stockMiniBar, recordConsumption } = useMiniBar(room?.id);
   const { products } = useInventory();
   const { bookings } = useBookings();
   const [loading, setLoading] = useState(false);

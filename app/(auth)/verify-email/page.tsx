@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Hotel, Loader2, Mail, CheckCircle2, RefreshCw } from 'lucide-react';
+import { Loader2, Mail, CheckCircle2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,

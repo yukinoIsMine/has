@@ -5,9 +5,9 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Headphones, Search, Edit, Trash2, Eye, Filter } from 'lucide-react';
+import { Plus, Headphones, Search, Edit, Trash2, Eye } from 'lucide-react';
 import { useConciergeRequests } from '@/hooks/useConciergeRequests';
-import { ConciergeRequest, ConciergeRequestStatus, ConciergeRequestCategory } from '@/types';
+import { ConciergeRequest, ConciergeRequestStatus } from '@/types';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import {
@@ -165,7 +165,7 @@ export default function ConciergePage() {
       toast.success('Request deleted successfully');
       setDeleteDialogOpen(false);
       setRequestToDelete(null);
-    } catch (err) {
+    } catch {
       toast.error('Failed to delete request');
     }
   };
@@ -192,7 +192,7 @@ export default function ConciergePage() {
         await updateRequestStatus(id, newStatus);
       }
       toast.success('Request status updated');
-    } catch (err) {
+    } catch {
       toast.error('Failed to update request status');
     }
   };

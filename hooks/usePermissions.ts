@@ -48,7 +48,7 @@ export const usePermissions = () => {
             laundry: true,
             parking: true,
           },
-          finance: { access: true, expenses: true, reports: true },
+          finance: { access: true, expenses: true, reports: true, unexpectedIncome: true },
           staff: true,
           settings: true,
         };
@@ -79,7 +79,7 @@ export const usePermissions = () => {
           console.error('Error loading role permissions:', error);
           // Log more details about the error
           if (error instanceof Error) {
-            console.error('Error code:', (error as any).code);
+            console.error('Error code:', (error as Error & { code?: string }).code);
             console.error('Error message:', error.message);
           }
           setPermissions(null);
@@ -113,14 +113,14 @@ export const usePermissions = () => {
     if (typeof modulePermission === 'object') {
       if (!submodule) {
         // Check if module has access property
-        return (modulePermission as any).access === true;
+        return (modulePermission as Record<string, unknown>).access === true;
       }
 
       // Check nested submodule
       if (submodule.includes('.')) {
         // Handle nested paths like "procurement.stockAlerts"
         const parts = submodule.split('.');
-        let current: any = modulePermission;
+        let current: unknown = modulePermission;
         for (const part of parts) {
           if (current && typeof current === 'object') {
             current = current[part];
@@ -131,7 +131,7 @@ export const usePermissions = () => {
         return current === true;
       }
 
-      return (modulePermission as any)[submodule] === true;
+      return (modulePermission as Record<string, unknown>)[submodule] === true;
     }
 
     return false;
@@ -164,7 +164,7 @@ export const usePermissions = () => {
   // Check if user has assigned role
   const hasAssignedRole = useCallback((): boolean => {
     return user?.role === 'super_admin' || (user?.customRoleId != null && user.customRoleId !== '');
-  }, [user?.role, user?.customRoleId]);
+  }, [user]);
 
   return {
     permissions,

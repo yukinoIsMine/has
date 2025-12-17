@@ -4,11 +4,9 @@ import {
   query, 
   onSnapshot,
   doc, 
-  addDoc, 
   deleteDoc,
   serverTimestamp,
   orderBy,
-  where,
   runTransaction,
   Timestamp
 } from 'firebase/firestore';
@@ -142,12 +140,14 @@ export const useInspections = () => {
   // Real-time listener for all inspections
   useEffect(() => {
     if (!selectedHotel) {
-      setInspections([]);
+      queueMicrotask(() => setInspections([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const inspectionsRef = collection(db, 'hotels', selectedHotel.id, 'room_inspections');
     const q = query(inspectionsRef, orderBy('inspectionDate', 'desc'));

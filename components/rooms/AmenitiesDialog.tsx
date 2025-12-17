@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Room, RoomAmenity, AmenityType, AmenityCondition } from '@/types';
+import { Room, RoomAmenity, AmenityCondition } from '@/types';
 import { useRooms } from '@/hooks/useRooms';
 import { toast } from 'sonner';
 import { Loader2, Plus, Minus, Trash2 } from 'lucide-react';
@@ -150,7 +150,7 @@ export function AmenitiesDialog({ open, onOpenChange, room }: AmenitiesDialogPro
       await updateAmenities(room.id, amenities);
       toast.success('Amenities updated successfully');
       onOpenChange(false);
-    } catch (error) {
+    } catch {
       toast.error('Failed to update amenities');
     } finally {
       setLoading(false);

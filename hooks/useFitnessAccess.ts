@@ -54,7 +54,8 @@ export const useFitnessAccess = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = accessData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = accessData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'fitnessAccess'), {
         ...dataWithoutHotelId,
@@ -78,7 +79,8 @@ export const useFitnessAccess = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = accessData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = accessData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,

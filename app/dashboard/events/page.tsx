@@ -147,7 +147,7 @@ export default function EventsPage() {
 
   // Filter and sort venues
   const filteredAndSortedVenues = useMemo(() => {
-    let filtered = venues.filter(venue => {
+    const filtered = venues.filter(venue => {
       // Search filter
       const matchesSearch = !debouncedSearchQuery ||
         venue.name.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
@@ -187,7 +187,7 @@ export default function EventsPage() {
 
   // Filter and sort bookings
   const filteredAndSortedBookings = useMemo(() => {
-    let filtered = bookings.filter(booking => {
+    const filtered = bookings.filter(booking => {
       // Search filter
       const matchesSearch = !debouncedSearchQuery ||
         booking.eventName.toLowerCase().includes(debouncedSearchQuery.toLowerCase()) ||
@@ -279,7 +279,7 @@ export default function EventsPage() {
       }
       setDeleteDialogOpen(false);
       setItemToDelete(null);
-    } catch (error) {
+    } catch {
       toast.error('Failed to delete');
     }
   };
@@ -289,7 +289,7 @@ export default function EventsPage() {
     try {
       await updateBookingStatus(bookingId, newStatus);
       toast.success(`Booking status updated to ${newStatus.replace('_', ' ')}`);
-    } catch (error) {
+    } catch {
       toast.error('Failed to update status');
     }
   };

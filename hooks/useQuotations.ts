@@ -269,12 +269,14 @@ export const useQuotations = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setQuotationRequests([]);
+      queueMicrotask(() => setQuotationRequests([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const quotationsRef = collection(db, 'hotels', selectedHotel.id, 'procurement_quotations');
     const q = query(quotationsRef, orderBy('createdAt', 'desc'));

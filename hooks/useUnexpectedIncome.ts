@@ -59,7 +59,8 @@ export const useUnexpectedIncome = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = incomeData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = incomeData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'unexpectedIncome'), {
         ...dataWithoutHotelId,
@@ -83,7 +84,8 @@ export const useUnexpectedIncome = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = incomeData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = incomeData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -122,12 +124,14 @@ export const useUnexpectedIncome = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setUnexpectedIncome([]);
+      queueMicrotask(() => setUnexpectedIncome([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     // Use subcollection: hotels/{hotelId}/unexpectedIncome
     const incomeRef = collection(db, 'hotels', selectedHotel.id, 'unexpectedIncome');

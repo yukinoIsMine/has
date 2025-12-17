@@ -52,7 +52,7 @@ const defaultPermissions: RolePermissions = {
     laundry: false,
     parking: false,
   },
-  finance: { access: false, expenses: false, reports: false },
+  finance: { access: false, expenses: false, reports: false, unexpectedIncome: false },
   staff: false,
   settings: false,
 };
@@ -64,7 +64,7 @@ export function RoleManagementDialog({
   onSuccess,
 }: RoleManagementDialogProps) {
   const { user } = useAuthStore();
-  const { createRole, updateRole, loading } = useCustomRoles();
+  const { createRole, updateRole } = useCustomRoles();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [permissions, setPermissions] = useState<RolePermissions>(defaultPermissions);

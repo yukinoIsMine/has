@@ -4,12 +4,10 @@ import {
   query, 
   onSnapshot,
   doc, 
-  addDoc, 
   updateDoc, 
   deleteDoc,
   serverTimestamp,
   orderBy,
-  where,
   runTransaction,
   Timestamp
 } from 'firebase/firestore';
@@ -130,12 +128,6 @@ export const useMaintenance = () => {
           const roomRef = doc(db, 'hotels', selectedHotel.id, 'rooms', logData.roomId);
           
           // Check if there are other pending maintenance issues for this room
-          const otherIssuesQuery = query(
-            collection(db, 'hotels', selectedHotel.id, 'maintenance_logs'),
-            where('roomId', '==', logData.roomId),
-            where('status', 'in', ['reported', 'in_progress'])
-          );
-          
           // For simplicity, just set to ok when this issue is completed
           // In production, you'd want to check if there are other pending issues
           transaction.update(roomRef, {
@@ -228,12 +220,14 @@ export const useMaintenance = () => {
   // Real-time listener for all maintenance logs
   useEffect(() => {
     if (!selectedHotel) {
-      setMaintenanceLogs([]);
+      queueMicrotask(() => setMaintenanceLogs([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const logsRef = collection(db, 'hotels', selectedHotel.id, 'maintenance_logs');
     const q = query(logsRef, orderBy('createdAt', 'desc'));

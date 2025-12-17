@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Booking, BookingType } from '@/types';
+import { Booking, BookingType, BookingStatus } from '@/types';
 import { useBookings } from '@/hooks/useBookings';
 import { useRooms } from '@/hooks/useRooms';
 import { formatCurrency } from '@/lib/utils';
@@ -168,7 +168,7 @@ export function BookingFormDialog({ open, onOpenChange, booking }: BookingFormDi
         totalAmount: data.totalAmount,
         paidAmount: 0,
         balance: data.totalAmount,
-        status: (booking ? booking.status : (action === 'check_in' ? 'checked_in' : 'pending')) as const,
+        status: (booking ? booking.status : (action === 'check_in' ? 'checked_in' : 'pending')) as BookingStatus,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -177,7 +177,7 @@ export function BookingFormDialog({ open, onOpenChange, booking }: BookingFormDi
         await updateBooking(booking.id, bookingData);
         toast.success('Booking updated successfully');
       } else {
-        const bookingId = await createBooking(bookingData);
+        await createBooking(bookingData);
         
         // If checking in immediately, update room status to occupied
         if (action === 'check_in') {
@@ -212,7 +212,7 @@ export function BookingFormDialog({ open, onOpenChange, booking }: BookingFormDi
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit((data) => onSubmit(data, 'create'))} className="space-y-4">
           {/* Booking Type Selection */}
           <div className="space-y-2">
             <Label>Booking Type *</Label>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -58,8 +58,8 @@ export function PoolMaintenanceDialog({ open, onOpenChange, maintenance, poolId:
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<MaintenanceFormData>({
     resolver: zodResolver(maintenanceSchema),
@@ -74,7 +74,7 @@ export function PoolMaintenanceDialog({ open, onOpenChange, maintenance, poolId:
     },
   });
 
-  const maintenanceType = watch('maintenanceType');
+  const maintenanceType = useWatch({ control, name: 'maintenanceType' });
 
   useEffect(() => {
     if (maintenance) {
@@ -122,7 +122,7 @@ export function PoolMaintenanceDialog({ open, onOpenChange, maintenance, poolId:
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="poolId">Pool *</Label>
-            <Select value={watch('poolId')} onValueChange={(value) => setValue('poolId', value)} disabled={!!maintenance || !!defaultPoolId}>
+            <Select value={poolId} onValueChange={(value) => setValue('poolId', value)} disabled={!!maintenance || !!defaultPoolId}>
               <SelectTrigger>
                 <SelectValue placeholder="Select pool" />
               </SelectTrigger>

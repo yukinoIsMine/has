@@ -8,8 +8,7 @@ import {
   updateDoc, 
   deleteDoc, 
   serverTimestamp,
-  orderBy,
-  where
+  orderBy
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { StockAlert, StockAlertStatus } from '@/types';
@@ -133,12 +132,14 @@ export const useStockAlerts = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setAlerts([]);
+      queueMicrotask(() => setAlerts([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const alertsRef = collection(db, 'hotels', selectedHotel.id, 'procurement_stockAlerts');
     const q = query(alertsRef, orderBy('createdAt', 'desc'));

@@ -19,12 +19,12 @@ export default function AccessDeniedPage() {
             </div>
             <CardTitle className="text-2xl">Access Denied</CardTitle>
             <CardDescription className="mt-2">
-              You don't have permission to access this page
+              You don&apos;t have permission to access this page
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-gray-600 text-center">
-              Your current role doesn't have the necessary permissions to view this page.
+              Your current role doesn&apos;t have the necessary permissions to view this page.
               Please contact your administrator if you believe this is an error.
             </p>
             <Button

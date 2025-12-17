@@ -81,12 +81,14 @@ export const useHotels = () => {
 
   useEffect(() => {
     if (!user) {
-      setHotels([]);
+      queueMicrotask(() => setHotels([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     // Super Admin: Get ALL hotels with real-time listener
     if (user.role === 'super_admin') {
@@ -148,8 +150,10 @@ export const useHotels = () => {
     }
 
     // No hotel access
-    setHotels([]);
-    setLoading(false);
+    queueMicrotask(() => {
+      setHotels([]);
+      setLoading(false);
+    });
   }, [user]);
 
   return {

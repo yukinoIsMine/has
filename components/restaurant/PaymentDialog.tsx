@@ -26,7 +26,7 @@ interface PaymentDialogProps {
 }
 
 export function PaymentDialog({ open, onOpenChange, order }: PaymentDialogProps) {
-  const { markOrderAsPaid, loading } = useRestaurantOrders();
+  const { markOrderAsPaid } = useRestaurantOrders();
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash');
   const [cashReceived, setCashReceived] = useState('');
   const [submitting, setSubmitting] = useState(false);

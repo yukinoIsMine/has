@@ -58,7 +58,8 @@ export const useRooms = () => {
     setError(null);
     try {
       // Don't include hotelId in the document data since it's in the path
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = roomData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = roomData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'rooms'), {
         ...dataWithoutHotelId,
@@ -82,7 +83,8 @@ export const useRooms = () => {
     setError(null);
     try {
       // Remove hotelId from update data
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = roomData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = roomData;
       
       await updateDoc(doc(db, 'hotels', selectedHotel.id, 'rooms', id), {
         ...dataWithoutHotelId,
@@ -128,12 +130,15 @@ export const useRooms = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setRooms([]);
+      // Reset rooms when hotel is deselected
+      queueMicrotask(() => setRooms([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     // Use subcollection: hotels/{hotelId}/rooms
     const roomsRef = collection(db, 'hotels', selectedHotel.id, 'rooms');

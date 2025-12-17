@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   Select,
@@ -30,7 +29,6 @@ import { db } from '@/lib/firebase/config';
 import { useHotels } from '@/hooks/useHotels';
 import { toast } from 'sonner';
 import { Loader2, Users, Mail, Building2 } from 'lucide-react';
-import { Hotel } from '@/types';
 
 interface StaffMember {
   id: string;

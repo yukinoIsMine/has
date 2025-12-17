@@ -12,7 +12,7 @@ import {
   orderBy 
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { Product, ProductCategory } from '@/types';
+import { Product } from '@/types';
 import { useHotelStore } from '@/stores/hotelStore';
 import { useStockAlerts } from './useStockAlerts';
 
@@ -58,7 +58,8 @@ export const useInventory = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = productData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = productData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'inventory'), {
         ...dataWithoutHotelId,
@@ -81,7 +82,8 @@ export const useInventory = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = productData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = productData;
       
       await updateDoc(doc(db, 'hotels', selectedHotel.id, 'inventory', id), {
         ...dataWithoutHotelId,
@@ -117,12 +119,14 @@ export const useInventory = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setProducts([]);
+      queueMicrotask(() => setProducts([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     // Use subcollection: hotels/{hotelId}/inventory
     const productsRef = collection(db, 'hotels', selectedHotel.id, 'inventory');
@@ -165,7 +169,7 @@ export const useInventory = () => {
     );
 
     return () => unsubscribe();
-  }, [selectedHotel]);
+  }, [selectedHotel, checkAndCreateAutomatedAlerts]);
 
   return {
     products,

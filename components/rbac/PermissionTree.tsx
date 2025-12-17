@@ -1,12 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { RolePermissions } from '@/types';
-import { cn } from '@/lib/utils';
 
 interface PermissionTreeProps {
   permissions: RolePermissions;
@@ -30,7 +29,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
 
   const updatePermission = (path: string[], value: boolean) => {
     const newPermissions = { ...permissions };
-    let current: any = newPermissions;
+    let current: Record<string, unknown> = newPermissions as Record<string, unknown>;
 
     // Navigate to the nested property
     for (let i = 0; i < path.length - 1; i++) {
@@ -45,9 +44,9 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
 
     // If setting a parent to false, set all children to false
     if (!value && path.length === 1) {
-      const module = path[0] as keyof RolePermissions;
-      if (typeof permissions[module] === 'object') {
-        const moduleObj = permissions[module] as any;
+      const moduleKey = path[0] as keyof RolePermissions;
+      if (typeof permissions[moduleKey] === 'object') {
+        const moduleObj = permissions[moduleKey] as Record<string, unknown>;
         if (moduleObj.access !== undefined) {
           Object.keys(moduleObj).forEach((key) => {
             if (key !== 'access') {
@@ -61,8 +60,8 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
     // If setting access to true, don't auto-enable children (let user choose)
     // If setting access to false, disable all children
     if (path.length === 2 && path[1] === 'access' && !value) {
-      const module = path[0] as keyof RolePermissions;
-      const moduleObj = permissions[module] as any;
+      const moduleKey = path[0] as keyof RolePermissions;
+      const moduleObj = permissions[moduleKey] as Record<string, unknown>;
       if (moduleObj) {
         Object.keys(moduleObj).forEach((key) => {
           if (key !== 'access') {
@@ -83,7 +82,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
   };
 
   const isChecked = (path: string[]): boolean => {
-    let current: any = permissions;
+    let current: Record<string, unknown> = permissions as Record<string, unknown>;
     for (const key of path) {
       if (current && typeof current === 'object') {
         current = current[key];
@@ -97,10 +96,10 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
   const isIndeterminate = (path: string[]): boolean => {
     // For parent nodes, check if some but not all children are checked
     if (path.length === 1) {
-      const module = path[0] as keyof RolePermissions;
-      const moduleValue = permissions[module];
+      const moduleKey = path[0] as keyof RolePermissions;
+      const moduleValue = permissions[moduleKey];
       if (typeof moduleValue === 'object') {
-        const moduleObj = moduleValue as any;
+        const moduleObj = moduleValue as Record<string, unknown>;
         const keys = Object.keys(moduleObj);
         const checkedCount = keys.filter((key) => {
           const childPath = [...path, key];
@@ -145,7 +144,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
             checked={isChecked(['rooms', 'access'])}
             ref={(el) => {
               if (el) {
-                el.indeterminate = isIndeterminate(['rooms']);
+                (el as HTMLInputElement).indeterminate = isIndeterminate(['rooms']);
               }
             }}
             onCheckedChange={(checked) => updatePermission(['rooms', 'access'], checked as boolean)}
@@ -191,7 +190,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
             checked={isChecked(['booking', 'access'])}
             ref={(el) => {
               if (el) {
-                el.indeterminate = isIndeterminate(['booking']);
+                (el as HTMLInputElement).indeterminate = isIndeterminate(['booking']);
               }
             }}
             onCheckedChange={(checked) => updatePermission(['booking', 'access'], checked as boolean)}
@@ -249,7 +248,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
             checked={isChecked(['guests', 'access'])}
             ref={(el) => {
               if (el) {
-                el.indeterminate = isIndeterminate(['guests']);
+                (el as HTMLInputElement).indeterminate = isIndeterminate(['guests']);
               }
             }}
             onCheckedChange={(checked) => updatePermission(['guests', 'access'], checked as boolean)}
@@ -307,7 +306,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
             checked={isChecked(['pos', 'access'])}
             ref={(el) => {
               if (el) {
-                el.indeterminate = isIndeterminate(['pos']);
+                (el as HTMLInputElement).indeterminate = isIndeterminate(['pos']);
               }
             }}
             onCheckedChange={(checked) => updatePermission(['pos', 'access'], checked as boolean)}
@@ -365,7 +364,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
             checked={isChecked(['inventory', 'access'])}
             ref={(el) => {
               if (el) {
-                el.indeterminate = isIndeterminate(['inventory']);
+                (el as HTMLInputElement).indeterminate = isIndeterminate(['inventory']);
               }
             }}
             onCheckedChange={(checked) =>
@@ -409,7 +408,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
                   checked={isChecked(['inventory', 'procurement', 'access'])}
                   ref={(el) => {
                     if (el) {
-                      el.indeterminate = isIndeterminate(['inventory', 'procurement']);
+                      (el as HTMLInputElement).indeterminate = isIndeterminate(['inventory', 'procurement']);
                     }
                   }}
                   onCheckedChange={(checked) =>
@@ -511,7 +510,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
             checked={isChecked(['facilities', 'access'])}
             ref={(el) => {
               if (el) {
-                el.indeterminate = isIndeterminate(['facilities']);
+                (el as HTMLInputElement).indeterminate = isIndeterminate(['facilities']);
               }
             }}
             onCheckedChange={(checked) =>
@@ -619,7 +618,7 @@ export function PermissionTree({ permissions, onChange }: PermissionTreeProps) {
             checked={isChecked(['finance', 'access'])}
             ref={(el) => {
               if (el) {
-                el.indeterminate = isIndeterminate(['finance']);
+                (el as HTMLInputElement).indeterminate = isIndeterminate(['finance']);
               }
             }}
             onCheckedChange={(checked) =>

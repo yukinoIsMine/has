@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+
+// queueMicrotask is a global function, no import needed
 import {
   Select,
   SelectContent,
@@ -31,8 +33,11 @@ export function UserRoleAssignment({
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(value || null);
 
   useEffect(() => {
-    setSelectedRoleId(value || null);
-  }, [value]);
+    // Sync local state with prop value
+    if (value !== selectedRoleId) {
+      queueMicrotask(() => setSelectedRoleId(value || null));
+    }
+  }, [value, selectedRoleId]);
 
   const handleChange = (roleId: string) => {
     // Handle special "none" value for unassigned

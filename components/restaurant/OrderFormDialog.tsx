@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useEffect } from 'react';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -65,7 +65,6 @@ export function OrderFormDialog({ open, onOpenChange, order, initialTableId }: O
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
     control,
     formState: { errors },
@@ -79,8 +78,8 @@ export function OrderFormDialog({ open, onOpenChange, order, initialTableId }: O
   });
 
   const { fields, append, remove } = useFieldArray({ control, name: 'items' });
-  const tableId = watch('tableId');
-  const items = watch('items');
+  const tableId = useWatch({ control, name: 'tableId' });
+  const items = useWatch({ control, name: 'items' });
 
   useEffect(() => {
     if (initialTableId && !order) {

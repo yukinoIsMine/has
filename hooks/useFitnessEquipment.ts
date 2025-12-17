@@ -54,7 +54,8 @@ export const useFitnessEquipment = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = equipmentData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = equipmentData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'fitnessEquipment'), {
         ...dataWithoutHotelId,
@@ -78,7 +79,8 @@ export const useFitnessEquipment = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = equipmentData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = equipmentData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -117,12 +119,14 @@ export const useFitnessEquipment = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setEquipment([]);
+      queueMicrotask(() => setEquipment([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const equipmentRef = collection(db, 'hotels', selectedHotel.id, 'fitnessEquipment');
     const q = query(equipmentRef, orderBy('createdAt', 'desc'));

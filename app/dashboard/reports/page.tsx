@@ -28,6 +28,7 @@ import { usePoolAccess } from '@/hooks/usePoolAccess';
 import { useFitnessAccess } from '@/hooks/useFitnessAccess';
 import { useFitnessMembers } from '@/hooks/useFitnessMembers';
 import { useUnexpectedIncome } from '@/hooks/useUnexpectedIncome';
+import { Order, MiniBarConsumption, RoomServiceOrder } from '@/types';
 import { formatCurrency } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -244,7 +245,7 @@ export default function ReportsPage() {
   const fbRevenue = filteredData.orders
     .filter(o => o.status !== 'cancelled')
     .reduce((sum, o) => {
-      const orderTotal = Number(o.total || (o as any).totalAmount) || 0;
+      const orderTotal = Number(o.total || (o as Order & { totalAmount?: number }).totalAmount) || 0;
       
       // If order is charged to a booking, only count if booking is checked_out
       if (o.bookingId) {
@@ -263,7 +264,7 @@ export default function ReportsPage() {
   // Mini-bar revenue:
   // - Consumptions WITH bookingId: DON'T count (already included in booking.totalAmount which is counted in room revenue)
   // - Consumptions WITHOUT bookingId: Count immediately (separate charges)
-  const miniBarRevenue = filteredData.consumptions.reduce((sum, c) => {
+  const miniBarRevenue = filteredData.consumptions.reduce((sum, c: MiniBarConsumption) => {
     const consumptionTotal = Number(c.totalAmount) || 0;
     
     // If consumption is charged to a booking, don't count it here
@@ -282,7 +283,7 @@ export default function ReportsPage() {
   // - Orders WITHOUT bookingId: Count immediately if status === 'delivered'
   const roomServiceRevenue = filteredData.roomServiceOrders
     .filter(o => o.status !== 'cancelled')
-    .reduce((sum, o) => {
+    .reduce((sum, o: RoomServiceOrder) => {
       const orderTotal = Number(o.total) || 0;
       
       // If order is charged to a booking with charge_to_room, don't count it here
@@ -522,7 +523,7 @@ export default function ReportsPage() {
         ordersReport.push([
           o.createdAt.toLocaleDateString(),
           o.items.map(i => `${i.quantity}x ${i.name}`).join(', '),
-          Math.round(o.total || (o as any).totalAmount || 0).toLocaleString('en-US'),
+          Math.round(o.total || (o as Order & { totalAmount?: number }).totalAmount || 0).toLocaleString('en-US'),
           o.paymentMethod,
           o.bookingId || 'Walk-in',
           o.status

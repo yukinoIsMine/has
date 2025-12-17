@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { PoolAccess, PaymentMethod } from '@/types';
+import { PoolAccess } from '@/types';
 import { usePoolAccess } from '@/hooks/usePoolAccess';
 import { toast } from 'sonner';
 import { Loader2, Banknote, CreditCard, CheckCircle2 } from 'lucide-react';
@@ -26,7 +26,7 @@ interface PoolPaymentDialogProps {
 }
 
 export function PoolPaymentDialog({ open, onOpenChange, access }: PoolPaymentDialogProps) {
-  const { processPayment, loading } = usePoolAccess();
+  const { processPayment } = usePoolAccess();
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash');
   const [cashReceived, setCashReceived] = useState('');
   const [submitting, setSubmitting] = useState(false);

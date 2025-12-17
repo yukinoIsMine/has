@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -50,8 +50,8 @@ export function TableFormDialog({ open, onOpenChange, table }: TableFormDialogPr
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<TableFormData>({
     resolver: zodResolver(tableSchema),
@@ -64,7 +64,7 @@ export function TableFormDialog({ open, onOpenChange, table }: TableFormDialogPr
     },
   });
 
-  const status = watch('status');
+  const status = useWatch({ control, name: 'status' });
 
   useEffect(() => {
     if (table) {

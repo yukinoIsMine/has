@@ -67,7 +67,7 @@ export default function PendingRolePage() {
 
           <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
             <p className="text-sm text-blue-900">
-              <strong>What's next?</strong>
+              <strong>What&apos;s next?</strong>
             </p>
             <p className="text-sm text-blue-800 mt-1">
               A Super Admin needs to assign you a role and hotel before you can access the dashboard.

@@ -9,8 +9,7 @@ import {
   updateDoc, 
   deleteDoc, 
   serverTimestamp,
-  orderBy,
-  Timestamp
+  orderBy
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { Order, OrderStatus } from '@/types';
@@ -58,7 +57,8 @@ export const useOrders = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = orderData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = orderData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'orders'), {
         ...dataWithoutHotelId,
@@ -81,7 +81,8 @@ export const useOrders = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = orderData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = orderData;
       
       await updateDoc(doc(db, 'hotels', selectedHotel.id, 'orders', id), {
         ...dataWithoutHotelId,
@@ -117,12 +118,16 @@ export const useOrders = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setOrders([]);
+      // Reset orders when hotel is deselected
+      // Using queueMicrotask to avoid synchronous setState warning
+      queueMicrotask(() => setOrders([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     // Use subcollection: hotels/{hotelId}/orders
     const ordersRef = collection(db, 'hotels', selectedHotel.id, 'orders');

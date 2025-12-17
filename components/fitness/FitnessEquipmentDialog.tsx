@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -53,8 +53,8 @@ export function FitnessEquipmentDialog({ open, onOpenChange, equipment }: Fitnes
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<EquipmentFormData>({
     resolver: zodResolver(equipmentSchema),
@@ -69,8 +69,8 @@ export function FitnessEquipmentDialog({ open, onOpenChange, equipment }: Fitnes
     },
   });
 
-  const category = watch('category');
-  const status = watch('status');
+  const category = useWatch({ control, name: 'category' });
+  const status = useWatch({ control, name: 'status' });
 
   useEffect(() => {
     if (equipment) {
@@ -131,7 +131,7 @@ export function FitnessEquipmentDialog({ open, onOpenChange, equipment }: Fitnes
 
           <div className="space-y-2">
             <Label htmlFor="category">Category *</Label>
-            <Select value={category} onValueChange={(value) => setValue('category', value as any)}>
+            <Select value={category} onValueChange={(value) => setValue('category', value as string)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>

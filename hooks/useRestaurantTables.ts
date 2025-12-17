@@ -51,7 +51,8 @@ export const useRestaurantTables = () => {
 
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = tableData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = tableData;
       
       const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'restaurantTables'), {
         ...dataWithoutHotelId,
@@ -73,7 +74,8 @@ export const useRestaurantTables = () => {
     
     setError(null);
     try {
-      const { hotelId: _hotelId, ...dataWithoutHotelId } = tableData;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { hotelId, ...dataWithoutHotelId } = tableData;
       
       const updateData: Record<string, unknown> = {
         ...dataWithoutHotelId,
@@ -105,12 +107,14 @@ export const useRestaurantTables = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      setTables([]);
+      queueMicrotask(() => setTables([]));
       return;
     }
     
-    setLoading(true);
-    setError(null);
+    queueMicrotask(() => {
+      setLoading(true);
+      setError(null);
+    });
 
     const tablesRef = collection(db, 'hotels', selectedHotel.id, 'restaurantTables');
     const q = query(tablesRef, orderBy('tableNumber', 'asc'));

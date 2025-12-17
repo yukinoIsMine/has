@@ -15,20 +15,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useAuthStore } from '@/stores/authStore';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { UserRoleAssignment } from '@/components/rbac/UserRoleAssignment';
-import { useCustomRoles } from '@/hooks/useCustomRoles';
 
 interface StaffMember {
   id: string;
@@ -55,7 +47,6 @@ interface StaffFormDialogProps {
 
 export function StaffFormDialog({ open, onOpenChange, staff }: StaffFormDialogProps) {
   const { user } = useAuthStore();
-  const { roles } = useCustomRoles();
   const [loading, setLoading] = useState(false);
   const [customRoleId, setCustomRoleId] = useState<string | null>(null);
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -53,8 +53,8 @@ export function RoomFormDialog({ open, onOpenChange, room }: RoomFormDialogProps
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<RoomFormData>({
     resolver: zodResolver(roomSchema),
@@ -70,8 +70,8 @@ export function RoomFormDialog({ open, onOpenChange, room }: RoomFormDialogProps
     },
   });
 
-  const roomType = watch('type');
-  const roomStatus = watch('status');
+  const roomType = useWatch({ control, name: 'type' });
+  const roomStatus = useWatch({ control, name: 'status' });
 
   useEffect(() => {
     if (room) {

@@ -111,7 +111,7 @@ export function HousekeepingDialog({ open, onOpenChange, room }: HousekeepingDia
         : undefined;
       
       // Build task data, only including fields with actual values (no undefined)
-      const taskData: any = {
+      const taskData: Omit<HousekeepingTask, 'id' | 'createdAt' | 'updatedAt'> = {
         roomId: room.id,
         roomNumber: room.number,
         taskType,
@@ -152,7 +152,7 @@ export function HousekeepingDialog({ open, onOpenChange, room }: HousekeepingDia
     try {
       await assignTask(taskId, staffId, staffMember.name);
       toast.success('Task assigned successfully');
-    } catch (error) {
+    } catch {
       toast.error('Failed to assign task');
     } finally {
       setLoading(false);
@@ -161,8 +161,7 @@ export function HousekeepingDialog({ open, onOpenChange, room }: HousekeepingDia
 
   const handleUpdateStatus = async (
     taskId: string, 
-    status: HousekeepingTaskStatus,
-    task: HousekeepingTask
+    status: HousekeepingTaskStatus
   ) => {
     setLoading(true);
     try {
@@ -174,7 +173,7 @@ export function HousekeepingDialog({ open, onOpenChange, room }: HousekeepingDia
       }
       
       toast.success('Task status updated');
-    } catch (error) {
+    } catch {
       toast.error('Failed to update task status');
     } finally {
       setLoading(false);
@@ -186,7 +185,7 @@ export function HousekeepingDialog({ open, onOpenChange, room }: HousekeepingDia
     try {
       await deleteTask(taskId);
       toast.success('Task deleted successfully');
-    } catch (error) {
+    } catch {
       toast.error('Failed to delete task');
     } finally {
       setLoading(false);

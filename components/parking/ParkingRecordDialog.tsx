@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -61,8 +61,8 @@ export function ParkingRecordDialog({ open, onOpenChange, record }: ParkingRecor
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<RecordFormData>({
     resolver: zodResolver(recordSchema),
@@ -79,9 +79,9 @@ export function ParkingRecordDialog({ open, onOpenChange, record }: ParkingRecor
     },
   });
 
-  const bookingId = watch('bookingId');
-  const spaceId = watch('spaceId');
-  const parkingType = watch('parkingType');
+  const bookingId = useWatch({ control, name: 'bookingId' });
+  const spaceId = useWatch({ control, name: 'spaceId' });
+  const parkingType = useWatch({ control, name: 'parkingType' });
 
   const availableSpaces = useMemo(() => {
     return spaces.filter(s => 

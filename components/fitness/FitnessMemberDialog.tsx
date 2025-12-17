@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -35,7 +35,7 @@ const memberSchema = z.object({
   membershipStartDate: z.string().min(1, 'Start date is required'),
   membershipEndDate: z.string().min(1, 'End date is required'),
   membershipPrice: z.number().min(0.01, 'Price must be greater than 0'),
-  paymentMethod: z.enum(['cash', 'card']),
+  paymentMethod: z.enum(['cash', 'card', 'charge_to_room']),
   notes: z.string().optional(),
 }).refine((data) => {
   if (data.membershipStartDate && data.membershipEndDate) {
@@ -63,8 +63,8 @@ export function FitnessMemberDialog({ open, onOpenChange, member }: FitnessMembe
     register,
     handleSubmit,
     setValue,
-    watch,
     reset,
+    control,
     formState: { errors },
   } = useForm<MemberFormData>({
     resolver: zodResolver(memberSchema),
@@ -80,7 +80,7 @@ export function FitnessMemberDialog({ open, onOpenChange, member }: FitnessMembe
     },
   });
 
-  const paymentMethod = watch('paymentMethod');
+  const paymentMethod = useWatch({ control, name: 'paymentMethod' });
 
   useEffect(() => {
     if (member) {
