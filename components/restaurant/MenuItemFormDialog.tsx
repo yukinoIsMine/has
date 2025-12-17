@@ -68,6 +68,7 @@ export function MenuItemFormDialog({ open, onOpenChange, menuItem }: MenuItemFor
   });
 
   const available = useWatch({ control, name: 'available' });
+  const category = useWatch({ control, name: 'category' });
 
   useEffect(() => {
     if (menuItem) {

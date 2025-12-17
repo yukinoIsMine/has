@@ -75,6 +75,7 @@ export function PoolMaintenanceDialog({ open, onOpenChange, maintenance, poolId:
   });
 
   const maintenanceType = useWatch({ control, name: 'maintenanceType' });
+  const poolId = useWatch({ control, name: 'poolId' });
 
   useEffect(() => {
     if (maintenance) {

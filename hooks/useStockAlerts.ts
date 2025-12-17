@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   collection, 
   query, 
@@ -103,7 +103,7 @@ export const useStockAlerts = () => {
   };
 
   // Check for low stock and create automated alerts
-  const checkAndCreateAutomatedAlerts = async (products: Array<{ id: string; name: string; stock: number; lowStockThreshold?: number }>) => {
+  const checkAndCreateAutomatedAlerts = useCallback(async (products: Array<{ id: string; name: string; stock: number; lowStockThreshold?: number }>) => {
     if (!selectedHotel || !user) return;
 
     const activeAlerts = alerts.filter(a => a.status === 'active' && a.alertType === 'automated');
@@ -128,18 +128,18 @@ export const useStockAlerts = () => {
         }
       }
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedHotel, user, alerts]);
 
   useEffect(() => {
     if (!selectedHotel) {
-      queueMicrotask(() => setAlerts([]));
+      setAlerts([]);
+      setLoading(false);
       return;
     }
     
-    queueMicrotask(() => {
-      setLoading(true);
-      setError(null);
-    });
+    setLoading(true);
+    setError(null);
 
     const alertsRef = collection(db, 'hotels', selectedHotel.id, 'procurement_stockAlerts');
     const q = query(alertsRef, orderBy('createdAt', 'desc'));

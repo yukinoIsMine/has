@@ -74,6 +74,7 @@ export function VenueFormDialog({ open, onOpenChange, venue }: VenueFormDialogPr
 
   const amenities = useWatch({ control, name: 'amenities' });
   const isActive = useWatch({ control, name: 'isActive' });
+  const venueType = useWatch({ control, name: 'type' });
 
   useEffect(() => {
     if (venue) {

@@ -111,7 +111,6 @@ export function AppointmentFormDialog({ open, onOpenChange, appointment }: Appoi
   // Auto-fill guest info when booking is selected
   useEffect(() => {
     if (bookingId) {
-      setSelectedBookingId(bookingId);
       const booking = bookings.find(b => b.id === bookingId);
       if (booking) {
         const room = rooms.find(r => r.id === booking.roomId);
@@ -124,7 +123,6 @@ export function AppointmentFormDialog({ open, onOpenChange, appointment }: Appoi
         }
       }
     } else {
-      setSelectedBookingId('');
       if (!appointment) {
         setValue('guestRoomNumber', '');
       }
@@ -159,12 +157,8 @@ export function AppointmentFormDialog({ open, onOpenChange, appointment }: Appoi
         setValue('medicalNotes', appointment.medicalNotes || '');
         setValue('paymentMethod', appointment.paymentMethod);
         setValue('paid', appointment.paid || false);
-        if (appointment.bookingId) {
-          setSelectedBookingId(appointment.bookingId);
-        }
       } else {
         reset();
-        setSelectedBookingId('');
       }
     }
   }, [open, appointment, setValue, reset]);

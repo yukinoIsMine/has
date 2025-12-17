@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, startTransition } from 'react';
 import { 
   collection, 
   query, 
@@ -26,6 +26,10 @@ export const useOrders = () => {
   const fetchOrders = (startDate?: Date, endDate?: Date) => {
     setDateFilter({ startDate, endDate });
   };
+
+  // Memoize dateFilter values to prevent unnecessary re-renders
+  const startDate = useMemo(() => dateFilter.startDate, [dateFilter.startDate]);
+  const endDate = useMemo(() => dateFilter.endDate, [dateFilter.endDate]);
 
   const getOrderById = async (id: string): Promise<Order | null> => {
     if (!selectedHotel) return null;
@@ -119,12 +123,14 @@ export const useOrders = () => {
   useEffect(() => {
     if (!selectedHotel) {
       // Reset orders when hotel is deselected
-      // Using queueMicrotask to avoid synchronous setState warning
-      queueMicrotask(() => setOrders([]));
+      startTransition(() => {
+        setOrders([]);
+        setLoading(false);
+      });
       return;
     }
     
-    queueMicrotask(() => {
+    startTransition(() => {
       setLoading(true);
       setError(null);
     });
@@ -145,10 +151,10 @@ export const useOrders = () => {
         } as Order));
 
         // Filter by date range if provided
-        const { startDate, endDate } = dateFilter;
         if (startDate || endDate) {
           ordersData = ordersData.filter(order => {
             const orderDate = order.createdAt;
+            if (!(orderDate instanceof Date)) return true; // Skip invalid dates
             if (startDate && orderDate < startDate) return false;
             if (endDate && orderDate > endDate) return false;
             return true;
@@ -167,7 +173,7 @@ export const useOrders = () => {
     );
 
     return () => unsubscribe();
-  }, [selectedHotel, dateFilter]);
+  }, [selectedHotel, startDate, endDate]);
 
   return {
     orders,

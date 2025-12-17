@@ -135,7 +135,6 @@ export function LaundryServiceFormDialog({ open, onOpenChange, service, onSucces
   // Auto-fill room number when booking is selected
   useEffect(() => {
     if (bookingId) {
-      setSelectedBookingId(bookingId);
       const booking = bookings.find(b => b.id === bookingId);
       if (booking) {
         const room = rooms.find(r => r.id === booking.roomId);
@@ -147,7 +146,6 @@ export function LaundryServiceFormDialog({ open, onOpenChange, service, onSucces
         }
       }
     } else {
-      setSelectedBookingId('');
       setValue('roomNumber', '');
     }
   }, [bookingId, bookings, rooms, setValue, service]);
@@ -166,12 +164,8 @@ export function LaundryServiceFormDialog({ open, onOpenChange, service, onSucces
         setValue('paymentMethod', service.paymentMethod);
         setValue('paid', service.paid || false);
         setValue('specialInstructions', service.specialInstructions || '');
-        if (service.bookingId) {
-          setSelectedBookingId(service.bookingId);
-        }
       } else {
         reset();
-        setSelectedBookingId('');
       }
     }
   }, [open, service, setValue, reset]);

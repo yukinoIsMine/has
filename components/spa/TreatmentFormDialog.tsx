@@ -78,6 +78,7 @@ export function TreatmentFormDialog({ open, onOpenChange, treatment }: Treatment
   const isPackage = useWatch({ control, name: 'isPackage' });
   const category = useWatch({ control, name: 'category' });
   const packageTreatments = useWatch({ control, name: 'packageTreatments' }) || [];
+  const isActive = useWatch({ control, name: 'isActive' });
 
   useEffect(() => {
     if (open) {

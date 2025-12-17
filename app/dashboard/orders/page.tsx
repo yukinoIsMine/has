@@ -60,9 +60,11 @@ export default function OrdersPage() {
   };
 
   // Sort orders: newest first
-  const sortedOrders = [...orders].sort((a, b) => 
-    b.createdAt.getTime() - a.createdAt.getTime()
-  );
+  const sortedOrders = [...orders].sort((a, b) => {
+    const dateA = a.createdAt instanceof Date ? a.createdAt.getTime() : 0;
+    const dateB = b.createdAt instanceof Date ? b.createdAt.getTime() : 0;
+    return dateB - dateA;
+  });
 
   return (
     <DashboardLayout>

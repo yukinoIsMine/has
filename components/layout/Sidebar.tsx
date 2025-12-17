@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, startTransition } from 'react';
 import { cn } from '@/lib/utils';
 import { 
   LayoutDashboard, 
@@ -316,7 +316,9 @@ export function Sidebar({ hotelName }: SidebarProps) {
         activeGroups.add(group.title);
       }
     });
-    queueMicrotask(() => setExpandedGroups(activeGroups));
+    startTransition(() => {
+      setExpandedGroups(activeGroups);
+    });
   }, [pathname, filteredGroups, hasPermission, permissionsLoading]);
 
   const toggleGroup = (groupTitle: string) => {

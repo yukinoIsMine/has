@@ -106,7 +106,6 @@ export function ConciergeRequestFormDialog({ open, onOpenChange, request, onSucc
   // Auto-fill room number when booking is selected
   useEffect(() => {
     if (bookingId) {
-      setSelectedBookingId(bookingId);
       const booking = bookings.find(b => b.id === bookingId);
       if (booking) {
         const room = rooms.find(r => r.id === booking.roomId);
@@ -115,7 +114,6 @@ export function ConciergeRequestFormDialog({ open, onOpenChange, request, onSucc
         }
       }
     } else {
-      setSelectedBookingId('');
       setValue('roomNumber', '');
     }
   }, [bookingId, bookings, rooms, setValue]);
@@ -143,12 +141,8 @@ export function ConciergeRequestFormDialog({ open, onOpenChange, request, onSucc
         setValue('paymentMethod', request.paymentMethod);
         setValue('paid', request.paid || false);
         setValue('notes', request.notes || '');
-        if (request.bookingId) {
-          setSelectedBookingId(request.bookingId);
-        }
       } else {
         reset();
-        setSelectedBookingId('');
       }
     }
   }, [open, request, setValue, reset]);

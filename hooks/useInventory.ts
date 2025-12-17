@@ -119,14 +119,13 @@ export const useInventory = () => {
 
   useEffect(() => {
     if (!selectedHotel) {
-      queueMicrotask(() => setProducts([]));
+      setProducts([]);
+      setLoading(false);
       return;
     }
     
-    queueMicrotask(() => {
-      setLoading(true);
-      setError(null);
-    });
+    setLoading(true);
+    setError(null);
 
     // Use subcollection: hotels/{hotelId}/inventory
     const productsRef = collection(db, 'hotels', selectedHotel.id, 'inventory');
@@ -146,17 +145,20 @@ export const useInventory = () => {
         setProducts(productsData);
         setLoading(false);
         
-        // Check for low stock and create automated alerts
+        // Check for low stock and create automated alerts (async, don't block render)
         if (productsData.length > 0) {
-          checkAndCreateAutomatedAlerts(
-            productsData.map(p => ({
-              id: p.id,
-              name: p.name,
-              stock: p.stock,
-              lowStockThreshold: p.lowStockThreshold,
-            }))
-          ).catch(err => {
-            console.error('Error checking stock alerts:', err);
+          // Defer to next tick to avoid blocking render
+          Promise.resolve().then(() => {
+            checkAndCreateAutomatedAlerts(
+              productsData.map(p => ({
+                id: p.id,
+                name: p.name,
+                stock: p.stock,
+                lowStockThreshold: p.lowStockThreshold,
+              }))
+            ).catch(err => {
+              console.error('Error checking stock alerts:', err);
+            });
           });
         }
       },
@@ -169,7 +171,8 @@ export const useInventory = () => {
     );
 
     return () => unsubscribe();
-  }, [selectedHotel, checkAndCreateAutomatedAlerts]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedHotel]);
 
   return {
     products,

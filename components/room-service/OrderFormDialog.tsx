@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import {
@@ -83,7 +83,6 @@ export function OrderFormDialog({ open, onOpenChange, order }: OrderFormDialogPr
 
   useEffect(() => {
     if (bookingId) {
-      setSelectedBooking(bookingId);
       const booking = bookings.find(b => b.id === bookingId);
       if (booking) {
         // Room info will be used in order creation
