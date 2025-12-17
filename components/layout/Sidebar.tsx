@@ -27,7 +27,8 @@ import {
   Headphones,
   Car,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  TrendingUp
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -237,6 +238,13 @@ const navigationGroups: NavGroup[] = [
         icon: DollarSign,
         module: 'finance',
         submodule: 'expenses',
+      },
+      {
+        title: 'Unexpected Income',
+        href: '/dashboard/unexpected-income',
+        icon: TrendingUp,
+        module: 'finance',
+        submodule: 'unexpectedIncome',
       },
       {
         title: 'Reports',

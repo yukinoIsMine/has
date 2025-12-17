@@ -512,6 +512,34 @@ service cloud.firestore {
 
     // ============================================
 
+    // UNEXPECTED INCOME SUBCOLLECTION
+
+    // ============================================
+
+    match /hotels/{hotelId}/unexpectedIncome/{incomeId} {
+
+      // Must belong to hotel to read
+
+      allow read: if isAuthenticated() && belongsToHotel(hotelId);
+
+      
+
+      // Super Admin and Manager can create/update unexpected income
+
+      allow create, update: if isAuthenticated() && canManageHotel(hotelId);
+
+      
+
+      // Only Super Admin and Manager can delete unexpected income
+
+      allow delete: if isAuthenticated() && canManageHotel(hotelId);
+
+    }
+
+    
+
+    // ============================================
+
     // ============================================
 
     // MINI-BAR CONSUMPTION SUBCOLLECTION

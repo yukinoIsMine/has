@@ -27,6 +27,7 @@ import { useRestaurantOrders } from '@/hooks/useRestaurantOrders';
 import { usePoolAccess } from '@/hooks/usePoolAccess';
 import { useFitnessAccess } from '@/hooks/useFitnessAccess';
 import { useFitnessMembers } from '@/hooks/useFitnessMembers';
+import { useUnexpectedIncome } from '@/hooks/useUnexpectedIncome';
 import { formatCurrency } from '@/lib/utils';
 import Link from 'next/link';
 
@@ -45,6 +46,7 @@ export default function DashboardPage() {
   const { accessRecords: poolAccessRecords } = usePoolAccess();
   const { accessRecords: fitnessAccessRecords } = useFitnessAccess();
   const { members: fitnessMembers } = useFitnessMembers();
+  const { unexpectedIncome } = useUnexpectedIncome();
 
   // Calculate real-time statistics
   const stats = useMemo(() => {
@@ -253,7 +255,13 @@ export default function DashboardPage() {
     
     const fitnessRevenue = fitnessPayPerDayRevenue + fitnessMembershipRevenue;
 
-    const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue + restaurantRevenue + poolRevenue + fitnessRevenue;
+    // Unexpected income revenue: Sum of all unexpected income entries
+    const unexpectedIncomeRevenue = (unexpectedIncome || []).reduce((sum, i) => {
+      const amount = i?.amount ? Number(i.amount) : 0;
+      return sum + (isNaN(amount) ? 0 : amount);
+    }, 0);
+
+    const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue + restaurantRevenue + poolRevenue + fitnessRevenue + unexpectedIncomeRevenue;
 
     // Total expenses
     const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -294,6 +302,7 @@ export default function DashboardPage() {
       spaRevenue,
       poolRevenue,
       fitnessRevenue,
+      unexpectedIncomeRevenue,
       totalExpenses,
       netProfit,
       activeGuests,
@@ -303,7 +312,7 @@ export default function DashboardPage() {
       todayCheckIns,
       pendingOrders,
     };
-  }, [rooms, bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments, restaurantOrders, poolAccessRecords, fitnessAccessRecords, fitnessMembers]);
+  }, [rooms, bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments, restaurantOrders, poolAccessRecords, fitnessAccessRecords, fitnessMembers, unexpectedIncome]);
 
   return (
     <DashboardLayout>
@@ -324,7 +333,7 @@ export default function DashboardPage() {
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(stats.totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)} | Room Service: {formatCurrency(stats.roomServiceRevenue)} | Events: {formatCurrency(stats.eventRevenue)} | Mini-bar: {formatCurrency(stats.miniBarRevenue)} | Concierge: {formatCurrency(stats.conciergeRevenue)} | Laundry: {formatCurrency(stats.laundryRevenue)} | Spa: {formatCurrency(stats.spaRevenue)} | Restaurant: {formatCurrency(stats.restaurantRevenue)} | Pool: {formatCurrency(stats.poolRevenue)} | Fitness: {formatCurrency(stats.fitnessRevenue)}
+                Rooms: {formatCurrency(stats.roomRevenue)} | F&B: {formatCurrency(stats.fbRevenue)} | Room Service: {formatCurrency(stats.roomServiceRevenue)} | Events: {formatCurrency(stats.eventRevenue)} | Mini-bar: {formatCurrency(stats.miniBarRevenue)} | Concierge: {formatCurrency(stats.conciergeRevenue)} | Laundry: {formatCurrency(stats.laundryRevenue)} | Spa: {formatCurrency(stats.spaRevenue)} | Restaurant: {formatCurrency(stats.restaurantRevenue)} | Pool: {formatCurrency(stats.poolRevenue)} | Fitness: {formatCurrency(stats.fitnessRevenue)} | Unexpected: {formatCurrency(stats.unexpectedIncomeRevenue)}
               </p>
             </CardContent>
           </Card>

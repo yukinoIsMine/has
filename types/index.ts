@@ -48,6 +48,7 @@ export interface RolePermissions {
     access: boolean;
     expenses: boolean;
     reports: boolean;
+    unexpectedIncome: boolean;
   };
   staff: boolean;
   settings: boolean;
@@ -238,6 +239,18 @@ export interface Expense {
   createdAt: Date;
   vendor?: string;
   notes?: string;
+}
+
+// Unexpected Income Types
+export interface UnexpectedIncome {
+  id: string;
+  hotelId: string;
+  description: string;
+  amount: number;
+  date: Date;
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 // POS Order Types

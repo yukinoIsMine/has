@@ -27,6 +27,7 @@ import { useRestaurantOrders } from '@/hooks/useRestaurantOrders';
 import { usePoolAccess } from '@/hooks/usePoolAccess';
 import { useFitnessAccess } from '@/hooks/useFitnessAccess';
 import { useFitnessMembers } from '@/hooks/useFitnessMembers';
+import { useUnexpectedIncome } from '@/hooks/useUnexpectedIncome';
 import { formatCurrency } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -57,6 +58,7 @@ export default function ReportsPage() {
   const { accessRecords: poolAccessRecords } = usePoolAccess();
   const { accessRecords: fitnessAccessRecords } = useFitnessAccess();
   const { members: fitnessMembers } = useFitnessMembers();
+  const { unexpectedIncome } = useUnexpectedIncome();
   
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -215,8 +217,13 @@ export default function ReportsPage() {
         const date = m.createdAt;
         return date >= start && date <= end;
       }),
+      unexpectedIncome: unexpectedIncome.filter(i => {
+        // For unexpected income, filter by date
+        const date = i.date;
+        return date >= start && date <= end;
+      }),
     };
-  }, [bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments, restaurantOrders, poolAccessRecords, fitnessAccessRecords, fitnessMembers, startDate, endDate]);
+  }, [bookings, orders, roomServiceOrders, eventBookings, expenses, consumptions, conciergeRequests, laundryServices, spaAppointments, restaurantOrders, poolAccessRecords, fitnessAccessRecords, fitnessMembers, unexpectedIncome, startDate, endDate]);
 
   // Calculate revenue with proper recognition logic
   // Create booking lookup map for efficient status checking
@@ -426,7 +433,13 @@ export default function ReportsPage() {
   
   const fitnessRevenue = fitnessPayPerDayRevenue + fitnessMembershipRevenue;
 
-  const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue + restaurantRevenue + poolRevenue + fitnessRevenue;
+  // Unexpected income revenue: Sum of all filtered unexpected income entries
+  const unexpectedIncomeRevenue = (filteredData.unexpectedIncome || []).reduce((sum, i) => {
+    const amount = i?.amount ? Number(i.amount) : 0;
+    return sum + (isNaN(amount) ? 0 : amount);
+  }, 0);
+
+  const totalRevenue = roomRevenue + fbRevenue + roomServiceRevenue + miniBarRevenue + eventRevenue + conciergeRevenue + laundryRevenue + spaRevenue + restaurantRevenue + poolRevenue + fitnessRevenue + unexpectedIncomeRevenue;
 
   // Calculate expenses
   const totalExpenses = filteredData.expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
@@ -455,6 +468,7 @@ export default function ReportsPage() {
         ['Restaurant Revenue', Math.round(restaurantRevenue).toLocaleString('en-US')],
         ['Pool Revenue', Math.round(poolRevenue).toLocaleString('en-US')],
         ['Fitness Revenue', Math.round(fitnessRevenue).toLocaleString('en-US')],
+        ['Unexpected Income', Math.round(unexpectedIncomeRevenue).toLocaleString('en-US')],
         ['Total Revenue', Math.round(totalRevenue).toLocaleString('en-US')],
         [],
         ['EXPENSES'],
@@ -566,6 +580,7 @@ export default function ReportsPage() {
     { name: 'Restaurant Revenue', value: restaurantRevenue, fill: '#f97316' },
     { name: 'Pool Revenue', value: poolRevenue, fill: '#0ea5e9' },
     { name: 'Fitness Revenue', value: fitnessRevenue, fill: '#10b981' },
+    { name: 'Unexpected Income', value: unexpectedIncomeRevenue, fill: '#84cc16' },
     { name: 'Expenses', value: totalExpenses, fill: '#ef4444' },
   ];
 
@@ -653,7 +668,7 @@ export default function ReportsPage() {
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{formatCurrency(totalRevenue)}</div>
               <p className="text-xs text-gray-500 mt-1">
-                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)} | Room Service: {formatCurrency(roomServiceRevenue)} | Events: {formatCurrency(eventRevenue)} | Mini-bar: {formatCurrency(miniBarRevenue)} | Concierge: {formatCurrency(conciergeRevenue)} | Laundry: {formatCurrency(laundryRevenue)} | Spa: {formatCurrency(spaRevenue)} | Restaurant: {formatCurrency(restaurantRevenue)} | Pool: {formatCurrency(poolRevenue)} | Fitness: {formatCurrency(fitnessRevenue)}
+                Room: {formatCurrency(roomRevenue)} | F&B: {formatCurrency(fbRevenue)} | Room Service: {formatCurrency(roomServiceRevenue)} | Events: {formatCurrency(eventRevenue)} | Mini-bar: {formatCurrency(miniBarRevenue)} | Concierge: {formatCurrency(conciergeRevenue)} | Laundry: {formatCurrency(laundryRevenue)} | Spa: {formatCurrency(spaRevenue)} | Restaurant: {formatCurrency(restaurantRevenue)} | Pool: {formatCurrency(poolRevenue)} | Fitness: {formatCurrency(fitnessRevenue)} | Unexpected: {formatCurrency(unexpectedIncomeRevenue)}
               </p>
             </CardContent>
           </Card>
@@ -807,6 +822,10 @@ export default function ReportsPage() {
                   <div className="flex justify-between">
                     <span>Fitness Revenue</span>
                     <span className="font-medium">{formatCurrency(fitnessRevenue)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Unexpected Income</span>
+                    <span className="font-medium">{formatCurrency(unexpectedIncomeRevenue)}</span>
                   </div>
                   <div className="flex justify-between border-t pt-2 font-bold">
                     <span>Total Revenue</span>
