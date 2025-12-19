@@ -9,7 +9,8 @@ import {
   updateDoc, 
   deleteDoc, 
   serverTimestamp,
-  orderBy
+  orderBy,
+  runTransaction
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { Order, OrderStatus } from '@/types';
@@ -64,13 +65,58 @@ export const useOrders = () => {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { hotelId, ...dataWithoutHotelId } = orderData;
       
-      const docRef = await addDoc(collection(db, 'hotels', selectedHotel.id, 'orders'), {
-        ...dataWithoutHotelId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      let orderId: string;
+      
+      // Use transaction to atomically create order and reduce inventory stock
+      await runTransaction(db, async (transaction) => {
+        // FIRST: Read all inventory documents to validate stock (all reads must happen before writes)
+        const inventoryDataMap = new Map();
+        for (const item of orderData.items) {
+          const inventoryRef = doc(db, 'hotels', selectedHotel.id, 'inventory', item.productId);
+          const inventoryDoc = await transaction.get(inventoryRef);
+          
+          if (!inventoryDoc.exists()) {
+            throw new Error(`Product ${item.name} not found in inventory`);
+          }
+
+          const inventoryData = inventoryDoc.data();
+          const currentStock = inventoryData.stock || 0;
+          
+          if (currentStock < item.quantity) {
+            throw new Error(
+              `Insufficient stock for ${item.name}. Available: ${currentStock}, Requested: ${item.quantity}`
+            );
+          }
+
+          inventoryDataMap.set(item.productId, {
+            item,
+            inventoryRef,
+            currentStock,
+          });
+        }
+
+        // THEN: Create the order document
+        const ordersRef = collection(db, 'hotels', selectedHotel.id, 'orders');
+        const orderRef = doc(ordersRef);
+        orderId = orderRef.id;
+        
+        transaction.set(orderRef, {
+          ...dataWithoutHotelId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        // Update inventory stock for each product
+        for (const { item, inventoryRef, currentStock } of inventoryDataMap.values()) {
+          transaction.update(inventoryRef, {
+            stock: currentStock - item.quantity,
+            updatedAt: serverTimestamp(),
+          });
+        }
       });
+      
       // Real-time listener will automatically update the orders list
-      return docRef.id;
+      return orderId!;
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An error occurred';
       setError(errorMessage);

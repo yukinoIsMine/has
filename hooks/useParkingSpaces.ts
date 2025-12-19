@@ -8,6 +8,7 @@ import {
   addDoc, 
   updateDoc, 
   deleteDoc, 
+  deleteField,
   serverTimestamp,
   orderBy
 } from 'firebase/firestore';

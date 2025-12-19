@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { useBookings } from '@/hooks/useBookings';
 import { useOrders } from '@/hooks/useOrders';
+import { useSpaAppointments } from '@/hooks/useSpaAppointments';
+import { useConciergeRequests } from '@/hooks/useConciergeRequests';
+import { useLaundryServices } from '@/hooks/useLaundryServices';
+import { useRoomServiceOrders } from '@/hooks/useRoomServiceOrders';
+import { useRooms } from '@/hooks/useRooms';
 import { formatCurrency } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { toast } from 'sonner';
@@ -25,6 +30,11 @@ import { toast } from 'sonner';
 export default function GuestsPage() {
   const { bookings } = useBookings();
   const { orders } = useOrders();
+  const { appointments: spaAppointments } = useSpaAppointments();
+  const { requests: conciergeRequests } = useConciergeRequests();
+  const { services: laundryServices } = useLaundryServices();
+  const { orders: roomServiceOrders } = useRoomServiceOrders();
+  const { rooms } = useRooms();
   const [searchQuery, setSearchQuery] = useState('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -56,9 +66,23 @@ export default function GuestsPage() {
     filteredBookings.forEach(booking => {
       const idNumber = booking.guestDetails.idNumber;
       
-      // Calculate F&B charges for this booking (regular orders)
-      // Note: Room service charges are already included in booking.totalAmount when delivered,
-      // so we only need to add F&B charges (regular orders) which are not in totalAmount
+      // Calculate base room charge from room price and dates (not from booking.totalAmount which may include services)
+      const room = rooms.find(r => r.id === booking.roomId);
+      let baseRoomCharge = 0;
+      if (room) {
+        const checkIn = new Date(booking.checkIn);
+        const checkOut = new Date(booking.checkOut);
+        if (booking.bookingType === 'nightly') {
+          const nights = Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24));
+          baseRoomCharge = room.price * nights;
+        } else {
+          // Hourly booking
+          const hours = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60);
+          baseRoomCharge = room.hourlyRate * hours;
+        }
+      }
+      
+      // Calculate F&B charges (regular orders charged to room)
       const fbCharges = orders
         .filter(order => 
           order.bookingId === booking.id && 
@@ -66,21 +90,57 @@ export default function GuestsPage() {
         )
         .reduce((sum, order) => sum + order.total, 0);
       
-      // Room service charges are already included in booking.totalAmount when delivered,
-      // so we don't need to add them separately here
+      // Calculate room service charges (charged to room)
+      const roomServiceCharges = roomServiceOrders
+        .filter(order => 
+          order.bookingId === booking.id && 
+          order.paymentMethod === 'charge_to_room' &&
+          order.status === 'delivered'
+        )
+        .reduce((sum, order) => sum + order.total, 0);
+      
+      // Calculate spa charges (charged to room)
+      const spaCharges = spaAppointments
+        .filter(appointment => 
+          appointment.bookingId === booking.id && 
+          appointment.paymentMethod === 'charge_to_room' &&
+          appointment.status === 'completed'
+        )
+        .reduce((sum, appointment) => sum + (Number(appointment.price) || 0), 0);
+      
+      // Calculate concierge charges (charged to room)
+      const conciergeCharges = conciergeRequests
+        .filter(request => 
+          request.bookingId === booking.id && 
+          request.paymentMethod === 'charge_to_room' &&
+          request.status === 'completed'
+        )
+        .reduce((sum, request) => sum + (Number(request.total || request.actualCost) || 0), 0);
+      
+      // Calculate laundry charges (charged to room)
+      const laundryCharges = laundryServices
+        .filter(service => 
+          service.bookingId === booking.id && 
+          service.paymentMethod === 'charge_to_room' &&
+          service.status === 'delivered'
+        )
+        .reduce((sum, service) => sum + (Number(service.total) || 0), 0);
+      
+      // Total spent = base room charge + all services charged to room
+      const totalSpent = baseRoomCharge + fbCharges + roomServiceCharges + spaCharges + conciergeCharges + laundryCharges;
       
       if (!guestMap.has(idNumber)) {
         guestMap.set(idNumber, {
           ...booking.guestDetails,
           totalBookings: 1,
-          totalSpent: booking.totalAmount + fbCharges, // Room charges + Room service (already in totalAmount) + F&B charges
+          totalSpent: totalSpent,
           lastVisit: booking.checkOut,
           status: booking.status,
         });
       } else {
         const existing = guestMap.get(idNumber);
         existing.totalBookings += 1;
-        existing.totalSpent += booking.totalAmount + fbCharges; // Room charges + Room service (already in totalAmount) + F&B charges
+        existing.totalSpent += totalSpent;
         if (booking.checkOut > existing.lastVisit) {
           existing.lastVisit = booking.checkOut;
           existing.status = booking.status;
@@ -89,7 +149,7 @@ export default function GuestsPage() {
     });
 
     return Array.from(guestMap.values());
-  }, [filteredBookings, orders]);
+  }, [filteredBookings, orders, roomServiceOrders, spaAppointments, conciergeRequests, laundryServices, rooms]);
 
   // Filter guests
   const filteredGuests = guests.filter(guest => {

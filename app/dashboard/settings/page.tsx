@@ -25,7 +25,7 @@ import { RoleList } from '@/components/rbac/RoleList';
 import { usePermissions } from '@/hooks/usePermissions';
 
 export default function SettingsPage() {
-  const { selectedHotel } = useHotelStore();
+  const { selectedHotel, setSelectedHotel } = useHotelStore();
   const { user } = useAuthStore();
   const { hasPermission, customRole } = usePermissions();
   const [loading, setLoading] = useState(false);
@@ -74,6 +74,17 @@ export default function SettingsPage() {
         email: hotelEmail,
         description: hotelDescription,
       });
+      
+      // Update the selectedHotel in the store with the new values
+      setSelectedHotel({
+        ...selectedHotel,
+        name: hotelName,
+        address: hotelAddress,
+        phone: hotelPhone,
+        email: hotelEmail,
+        description: hotelDescription,
+      });
+      
       toast.success('Hotel settings updated successfully');
     } catch (error) {
       console.error('Error updating hotel:', error);

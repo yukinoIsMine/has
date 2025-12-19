@@ -27,9 +27,14 @@ import {
 import { Booking } from '@/types';
 import { useBookings } from '@/hooks/useBookings';
 import { useRooms } from '@/hooks/useRooms';
+import { useOrders } from '@/hooks/useOrders';
+import { useSpaAppointments } from '@/hooks/useSpaAppointments';
+import { useConciergeRequests } from '@/hooks/useConciergeRequests';
+import { useLaundryServices } from '@/hooks/useLaundryServices';
+import { useRoomServiceOrders } from '@/hooks/useRoomServiceOrders';
 import { formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Loader2 } from 'lucide-react';
 
 interface BookingDetailsDialogProps {
@@ -41,6 +46,11 @@ interface BookingDetailsDialogProps {
 export function BookingDetailsDialog({ open, onOpenChange, booking }: BookingDetailsDialogProps) {
   const { checkIn, checkOut, cancelBooking } = useBookings();
   const { rooms, updateRoomStatus } = useRooms();
+  const { orders } = useOrders();
+  const { appointments: spaAppointments } = useSpaAppointments();
+  const { requests: conciergeRequests } = useConciergeRequests();
+  const { services: laundryServices } = useLaundryServices();
+  const { orders: roomServiceOrders } = useRoomServiceOrders();
   const [loading, setLoading] = useState(false);
 
   const room = rooms.find(r => r.id === booking.roomId);
@@ -105,6 +115,71 @@ export function BookingDetailsDialog({ open, onOpenChange, booking }: BookingDet
   const duration = isHourly
     ? (booking.checkOut.getTime() - booking.checkIn.getTime()) / (1000 * 60 * 60)
     : Math.ceil((booking.checkOut.getTime() - booking.checkIn.getTime()) / (1000 * 60 * 60 * 24));
+
+  // Calculate actual subtotal from base room charge + all services charged to room
+  const calculatedSubtotal = useMemo(() => {
+    // Calculate base room charge from room price and dates (not from booking.totalAmount which may include services)
+    let baseRoomCharge = 0;
+    if (room) {
+      if (isHourly) {
+        const hours = (booking.checkOut.getTime() - booking.checkIn.getTime()) / (1000 * 60 * 60);
+        baseRoomCharge = (room.hourlyRate || 0) * hours;
+      } else {
+        const nights = Math.ceil((booking.checkOut.getTime() - booking.checkIn.getTime()) / (1000 * 60 * 60 * 24));
+        baseRoomCharge = room.price * nights;
+      }
+    }
+    
+    // Calculate F&B charges (regular orders charged to room)
+    const fbCharges = orders
+      .filter(order => 
+        order.bookingId === booking.id && 
+        order.paymentMethod === 'charge_to_room'
+      )
+      .reduce((sum, order) => sum + order.total, 0);
+    
+    // Calculate room service charges (charged to room)
+    const roomServiceCharges = roomServiceOrders
+      .filter(order => 
+        order.bookingId === booking.id && 
+        order.paymentMethod === 'charge_to_room' &&
+        order.status === 'delivered'
+      )
+      .reduce((sum, order) => sum + order.total, 0);
+    
+    // Calculate spa charges (charged to room)
+    const spaCharges = spaAppointments
+      .filter(appointment => 
+        appointment.bookingId === booking.id && 
+        appointment.paymentMethod === 'charge_to_room' &&
+        appointment.status === 'completed'
+      )
+      .reduce((sum, appointment) => sum + (Number(appointment.price) || 0), 0);
+    
+    // Calculate concierge charges (charged to room)
+    const conciergeCharges = conciergeRequests
+      .filter(request => 
+        request.bookingId === booking.id && 
+        request.paymentMethod === 'charge_to_room' &&
+        request.status === 'completed'
+      )
+      .reduce((sum, request) => sum + (Number(request.total || request.actualCost) || 0), 0);
+    
+    // Calculate laundry charges (charged to room)
+    const laundryCharges = laundryServices
+      .filter(service => 
+        service.bookingId === booking.id && 
+        service.paymentMethod === 'charge_to_room' &&
+        service.status === 'delivered'
+      )
+      .reduce((sum, service) => sum + (Number(service.total) || 0), 0);
+    
+    // Total = base room charge + all services charged to room
+    return baseRoomCharge + fbCharges + roomServiceCharges + spaCharges + conciergeCharges + laundryCharges;
+  }, [booking, room, isHourly, orders, roomServiceOrders, spaAppointments, conciergeRequests, laundryServices]);
+
+  // Calculate balance based on calculated subtotal
+  const calculatedBalance = calculatedSubtotal - booking.paidAmount;
 
   const formatDateTime = (date: Date) => {
     if (isHourly) {
@@ -279,7 +354,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking }: BookingDet
             <div className="bg-gray-50 rounded-lg p-4 space-y-3">
               <div className="flex justify-between items-center">
                 <span className="text-gray-600">Subtotal</span>
-                <span className="font-medium">{formatCurrency(booking.totalAmount)}</span>
+                <span className="font-medium">{formatCurrency(calculatedSubtotal)}</span>
               </div>
               <Separator />
               <div className="flex justify-between items-center">
@@ -289,7 +364,7 @@ export function BookingDetailsDialog({ open, onOpenChange, booking }: BookingDet
               <Separator />
               <div className="flex justify-between items-center text-lg">
                 <span className="font-semibold">Balance Due</span>
-                <span className="font-bold text-blue-600">{formatCurrency(booking.balance)}</span>
+                <span className="font-bold text-blue-600">{formatCurrency(calculatedBalance)}</span>
               </div>
             </div>
           </div>

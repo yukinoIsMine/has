@@ -130,11 +130,24 @@ export default function DashboardPage() {
     }, 0);
 
     // Event bookings revenue:
-    // - Count bookings with status 'confirmed' or 'completed' (revenue recognized when confirmed)
-    // - Don't count 'inquiry', 'cancelled', or 'in_progress' (in_progress is during the event, revenue already recognized)
+    // - Count bookings with status 'confirmed', 'completed', or 'in_progress' (revenue recognized when confirmed)
+    // - Don't count 'inquiry' or 'cancelled' (inquiry is not confirmed, cancelled has no revenue)
     const eventRevenue = eventBookings
-      .filter(b => b.status === 'confirmed' || b.status === 'completed')
-      .reduce((sum, b) => sum + (Number(b.totalCost) || 0), 0);
+      .filter(b => {
+        const status = b.status;
+        return status === 'confirmed' || status === 'completed' || status === 'in_progress';
+      })
+      .reduce((sum, b) => {
+        // Robust number conversion: handle null, undefined, NaN, and string values
+        const totalCost = b.totalCost;
+        if (totalCost === null || totalCost === undefined) {
+          return sum;
+        }
+        const costValue = typeof totalCost === 'string' 
+          ? parseFloat(totalCost.replace(/[^\d.-]/g, '')) || 0
+          : Number(totalCost);
+        return sum + (isNaN(costValue) ? 0 : costValue);
+      }, 0);
 
     // Concierge revenue:
     // - Requests with status === 'completed'
