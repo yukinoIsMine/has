@@ -96,7 +96,6 @@ export function RoleList() {
     if (perms.guests?.access) {
       count++;
       if (perms.guests.guests) count++;
-      if (perms.guests.concierge) count++;
     }
 
     if (perms.pos?.access) {

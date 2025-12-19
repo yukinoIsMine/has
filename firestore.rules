@@ -1336,28 +1336,6 @@ service cloud.firestore {
 
     // ============================================
 
-    // CONCIERGE SUBCOLLECTIONS
-
-    // ============================================
-
-    
-
-    // Concierge Requests
-
-    match /hotels/{hotelId}/conciergeRequests/{requestId} {
-
-      allow read: if isAuthenticated() && belongsToHotel(hotelId);
-
-      allow create, update: if isAuthenticated() && (isSuperAdmin() || (hasAssignedRole() && belongsToHotel(hotelId)));
-
-      allow delete: if isAuthenticated() && canManageHotel(hotelId);
-
-    }
-
-    
-
-    // ============================================
-
     // PARKING SUBCOLLECTIONS
 
     // ============================================

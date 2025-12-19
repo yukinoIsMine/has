@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   collection, 
   query, 
@@ -178,7 +178,7 @@ export const usePurchaseOrders = () => {
     }
   };
 
-  const getPurchaseOrderById = async (id: string): Promise<PurchaseOrder | null> => {
+  const getPurchaseOrderById = useCallback(async (id: string): Promise<PurchaseOrder | null> => {
     if (!selectedHotel) return null;
     
     try {
@@ -205,7 +205,7 @@ export const usePurchaseOrders = () => {
       console.error('Error fetching purchase order:', err);
       return null;
     }
-  };
+  }, [selectedHotel]);
 
   useEffect(() => {
     if (!selectedHotel) {

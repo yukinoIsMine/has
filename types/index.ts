@@ -16,7 +16,6 @@ export interface RolePermissions {
   guests: {
     access: boolean;
     guests: boolean;
-    concierge: boolean;
   };
   pos: {
     access: boolean;
@@ -951,37 +950,6 @@ export interface LaundryService {
   deliveredBy?: string; // Staff ID
   paymentMethod: PaymentMethod;
   paid: boolean;
-  createdBy: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-// Concierge Services Types
-export type ConciergeRequestCategory = 'transportation' | 'tickets' | 'restaurant' | 'entertainment' | 'shopping' | 'tour' | 'other';
-export type ConciergeRequestStatus = 'pending' | 'in_progress' | 'completed' | 'cancelled';
-
-export interface ConciergeRequest {
-  id: string;
-  hotelId: string;
-  bookingId?: string;
-  roomId?: string;
-  roomNumber?: string;
-  guestName: string;
-  guestPhone?: string;
-  category: ConciergeRequestCategory;
-  request: string; // Description of request
-  status: ConciergeRequestStatus;
-  assignedTo?: string; // Staff ID
-  assignedToName?: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  estimatedCost?: number;
-  actualCost?: number;
-  total?: number; // Total amount charged (uses actualCost if not specified)
-  paymentMethod?: PaymentMethod;
-  paid?: boolean;
-  notes?: string;
-  completedAt?: Date;
-  completedBy?: string;
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;

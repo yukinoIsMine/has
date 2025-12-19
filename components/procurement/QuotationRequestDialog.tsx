@@ -39,6 +39,7 @@ interface QuotationRequestDialogProps {
 export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, onSuccess, onCreatePO }: QuotationRequestDialogProps) {
   const { addVendorQuotation, getVendorQuotations, selectVendorQuotation, loading } = useQuotations();
   const [vendorQuotes, setVendorQuotes] = useState<VendorQuotation[]>([]);
+  const [loadingQuotes, setLoadingQuotes] = useState(false);
   const [showAddQuote, setShowAddQuote] = useState(false);
   const [newVendor, setNewVendor] = useState<VendorInfo>({
     name: '',
@@ -51,32 +52,39 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
 
   const loadVendorQuotes = useCallback(async () => {
     if (!quotationRequest) return;
+    setLoadingQuotes(true);
     try {
       const quotes = await getVendorQuotations(quotationRequest.id);
-      queueMicrotask(() => setVendorQuotes(quotes));
+      setVendorQuotes(quotes);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       console.error('Error loading vendor quotes:', err);
       toast.error(`Failed to load vendor quotes: ${errorMessage}`);
+    } finally {
+      setLoadingQuotes(false);
     }
-  }, [quotationRequest, getVendorQuotations]);
+  }, [quotationRequest?.id, getVendorQuotations]);
 
   useEffect(() => {
-    if (quotationRequest) {
+    if (open && quotationRequest) {
       loadVendorQuotes();
       // Initialize quote items from quotation request items
-      queueMicrotask(() => {
-        setQuoteItems(
-          quotationRequest.items.map(item => ({
-            productId: item.productId,
-            productName: item.productName,
-            quantity: item.quantity,
-            unitPrice: item.lastOrderPrice || 0,
-          }))
-        );
-      });
+      setQuoteItems(
+        quotationRequest.items.map(item => ({
+          productId: item.productId,
+          productName: item.productName,
+          quantity: item.quantity,
+          unitPrice: item.lastOrderPrice || 0,
+        }))
+      );
+    } else if (!open) {
+      // Reset state when dialog closes
+      setVendorQuotes([]);
+      setQuoteItems([]);
+      setShowAddQuote(false);
+      setNewVendor({ name: '', contactPerson: '', phone: '', email: '', address: '' });
     }
-  }, [quotationRequest, loadVendorQuotes]);
+  }, [open, quotationRequest?.id, loadVendorQuotes]);
 
   const handleAddQuote = async () => {
     if (!quotationRequest) return;
@@ -146,7 +154,7 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
               </p>
               {!hasMinimumQuotes && (
                 <Badge variant="destructive" className="mt-2">
-                  Need {quotationRequest.minimumQuotesRequired || 3 - vendorQuotes.length} more quote(s)
+                  Need {(quotationRequest.minimumQuotesRequired || 3) - vendorQuotes.length} more quote(s)
                 </Badge>
               )}
             </div>
@@ -159,6 +167,13 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
               Add Vendor Quote
             </Button>
           </div>
+
+          {loadingQuotes && (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
+              <span className="ml-2 text-sm text-gray-600">Loading vendor quotes...</span>
+            </div>
+          )}
 
           {showAddQuote && (
             <div className="border rounded-lg p-4 space-y-4 bg-gray-50">
@@ -240,7 +255,7 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
             </div>
           )}
 
-          {vendorQuotes.length > 0 && (
+          {!loadingQuotes && vendorQuotes.length > 0 && (
             <div className="space-y-4">
               <h4 className="font-medium">Vendor Quotations</h4>
               <Table>
@@ -284,6 +299,12 @@ export function QuotationRequestDialog({ open, onOpenChange, quotationRequest, o
                   ))}
                 </TableBody>
               </Table>
+            </div>
+          )}
+
+          {!loadingQuotes && vendorQuotes.length === 0 && (
+            <div className="text-center py-8 text-gray-500">
+              <p>No vendor quotations yet. Add your first quote above.</p>
             </div>
           )}
         </div>

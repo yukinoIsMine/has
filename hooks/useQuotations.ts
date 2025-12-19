@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   collection, 
   query, 
@@ -130,7 +130,7 @@ export const useQuotations = () => {
   };
 
   // Get all vendor quotations for a quotation request
-  const getVendorQuotations = async (quotationRequestId: string): Promise<VendorQuotation[]> => {
+  const getVendorQuotations = useCallback(async (quotationRequestId: string): Promise<VendorQuotation[]> => {
     if (!selectedHotel) return [];
 
     try {
@@ -162,7 +162,7 @@ export const useQuotations = () => {
       console.error('Error fetching vendor quotations:', err);
       return [];
     }
-  };
+  }, [selectedHotel]);
 
   // Select a vendor quotation (best quote)
   const selectVendorQuotation = async (quotationRequestId: string, quoteId: string) => {

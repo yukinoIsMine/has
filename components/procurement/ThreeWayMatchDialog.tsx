@@ -55,16 +55,10 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
     
     console.log('performMatch called with:', {
       currentInvoiceTotal,
-      invoiceTotalFromState: invoiceTotal,
       invoiceTotalRefCurrent: invoiceTotalRef.current,
       grnTotal: goodsReceipt.totalAmount,
       poTotal: purchaseOrder.total
     });
-    
-    // Update ref if it's out of sync (safety check)
-    if (invoiceTotalRef.current !== invoiceTotal) {
-      invoiceTotalRef.current = invoiceTotal;
-    }
     
     const newDiscrepancies: string[] = [];
 
@@ -111,7 +105,6 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
         poAmount,
         invoiceAmount,
         currentInvoiceTotal,
-        invoiceTotalFromState: invoiceTotal,
         invoiceTotalType: typeof currentInvoiceTotal,
         grnAmountType: typeof goodsReceipt.totalAmount,
         poAmountType: typeof purchaseOrder.total,
@@ -149,31 +142,39 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
     
     setMatchStatus(status);
     setDiscrepancies(newDiscrepancies);
-  }, [goodsReceipt, invoiceTotal]);
+  }, [goodsReceipt]);
 
   const loadPurchaseOrder = useCallback(async () => {
     if (!goodsReceipt) return;
     try {
       const purchaseOrder = await getPurchaseOrderById(goodsReceipt.purchaseOrderId);
       if (purchaseOrder) {
-        queueMicrotask(() => setPO(purchaseOrder));
-        // Don't call performMatch here - let useEffect handle it
+        setPO(purchaseOrder);
       }
     } catch (err) {
       console.error('Error loading purchase order:', err);
     }
-  }, [goodsReceipt, getPurchaseOrderById]);
+  }, [goodsReceipt?.purchaseOrderId, getPurchaseOrderById]);
 
   useEffect(() => {
-    if (goodsReceipt) {
+    if (open && goodsReceipt) {
       loadPurchaseOrder();
       setInvoiceTotal(undefined);
       setInvoiceNumber('');
       setInvoiceInputValue('');
       setMatchStatus('pending');
       setDiscrepancies([]);
+      setPO(null); // Reset PO when dialog opens
+    } else if (!open) {
+      // Reset state when dialog closes
+      setPO(null);
+      setInvoiceTotal(undefined);
+      setInvoiceNumber('');
+      setInvoiceInputValue('');
+      setMatchStatus('pending');
+      setDiscrepancies([]);
     }
-  }, [goodsReceipt, loadPurchaseOrder]);
+  }, [open, goodsReceipt?.id, loadPurchaseOrder]);
 
   // Update ref when invoiceTotal changes
   useEffect(() => {
@@ -182,14 +183,14 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
 
   // Re-run match when invoiceTotal or po changes
   useEffect(() => {
-    if (po && goodsReceipt) {
+    if (po && goodsReceipt && open) {
       // Use a small delay to ensure state is fully updated
       const timer = setTimeout(() => {
         performMatch(po);
       }, 10);
       return () => clearTimeout(timer);
     }
-  }, [invoiceTotal, po, goodsReceipt, performMatch]);
+  }, [invoiceTotal, po?.id, goodsReceipt?.id, performMatch, open]);
 
   const handleMatch = async () => {
     if (!goodsReceipt || !po) return;
@@ -362,12 +363,6 @@ export function ThreeWayMatchDialog({ open, onOpenChange, goodsReceipt, onSucces
                   <p>Raw GRN: {goodsReceipt.totalAmount} (type: {typeof goodsReceipt.totalAmount})</p>
                   <p>Raw PO: {po.total} (type: {typeof po.total})</p>
                   <p>Raw Invoice: {invoiceTotal} (type: {typeof invoiceTotal})</p>
-                  <p className="font-bold text-red-600">
-                    Difference GRN-Invoice: {Math.abs(Number(goodsReceipt.totalAmount) - Number(invoiceTotal))}
-                  </p>
-                  <p className="font-bold text-red-600">
-                    Difference PO-Invoice: {Math.abs(Number(po.total) - Number(invoiceTotal))}
-                  </p>
                 </div>
               </div>
             )}

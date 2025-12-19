@@ -29,7 +29,6 @@ import { useBookings } from '@/hooks/useBookings';
 import { useRooms } from '@/hooks/useRooms';
 import { useOrders } from '@/hooks/useOrders';
 import { useSpaAppointments } from '@/hooks/useSpaAppointments';
-import { useConciergeRequests } from '@/hooks/useConciergeRequests';
 import { useLaundryServices } from '@/hooks/useLaundryServices';
 import { useRoomServiceOrders } from '@/hooks/useRoomServiceOrders';
 import { formatCurrency } from '@/lib/utils';
@@ -48,7 +47,6 @@ export function BookingDetailsDialog({ open, onOpenChange, booking }: BookingDet
   const { rooms, updateRoomStatus } = useRooms();
   const { orders } = useOrders();
   const { appointments: spaAppointments } = useSpaAppointments();
-  const { requests: conciergeRequests } = useConciergeRequests();
   const { services: laundryServices } = useLaundryServices();
   const { orders: roomServiceOrders } = useRoomServiceOrders();
   const [loading, setLoading] = useState(false);
@@ -156,15 +154,6 @@ export function BookingDetailsDialog({ open, onOpenChange, booking }: BookingDet
       )
       .reduce((sum, appointment) => sum + (Number(appointment.price) || 0), 0);
     
-    // Calculate concierge charges (charged to room)
-    const conciergeCharges = conciergeRequests
-      .filter(request => 
-        request.bookingId === booking.id && 
-        request.paymentMethod === 'charge_to_room' &&
-        request.status === 'completed'
-      )
-      .reduce((sum, request) => sum + (Number(request.total || request.actualCost) || 0), 0);
-    
     // Calculate laundry charges (charged to room)
     const laundryCharges = laundryServices
       .filter(service => 
@@ -175,8 +164,8 @@ export function BookingDetailsDialog({ open, onOpenChange, booking }: BookingDet
       .reduce((sum, service) => sum + (Number(service.total) || 0), 0);
     
     // Total = base room charge + all services charged to room
-    return baseRoomCharge + fbCharges + roomServiceCharges + spaCharges + conciergeCharges + laundryCharges;
-  }, [booking, room, isHourly, orders, roomServiceOrders, spaAppointments, conciergeRequests, laundryServices]);
+    return baseRoomCharge + fbCharges + roomServiceCharges + spaCharges + laundryCharges;
+  }, [booking, room, isHourly, orders, roomServiceOrders, spaAppointments, laundryServices]);
 
   // Calculate balance based on calculated subtotal
   const calculatedBalance = calculatedSubtotal - booking.paidAmount;

@@ -25,7 +25,7 @@ export const usePermissions = () => {
           dashboard: true,
           rooms: { access: true, roomService: true },
           booking: { access: true, bookings: true, events: true },
-          guests: { access: true, guests: true, concierge: true },
+          guests: { access: true, guests: true },
           pos: { access: true, pointOfSale: true, orders: true },
           inventory: {
             access: true,

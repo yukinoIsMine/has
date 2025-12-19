@@ -19,7 +19,6 @@ import {
 import { useBookings } from '@/hooks/useBookings';
 import { useOrders } from '@/hooks/useOrders';
 import { useSpaAppointments } from '@/hooks/useSpaAppointments';
-import { useConciergeRequests } from '@/hooks/useConciergeRequests';
 import { useLaundryServices } from '@/hooks/useLaundryServices';
 import { useRoomServiceOrders } from '@/hooks/useRoomServiceOrders';
 import { useRooms } from '@/hooks/useRooms';
@@ -31,7 +30,6 @@ export default function GuestsPage() {
   const { bookings } = useBookings();
   const { orders } = useOrders();
   const { appointments: spaAppointments } = useSpaAppointments();
-  const { requests: conciergeRequests } = useConciergeRequests();
   const { services: laundryServices } = useLaundryServices();
   const { orders: roomServiceOrders } = useRoomServiceOrders();
   const { rooms } = useRooms();
@@ -108,15 +106,6 @@ export default function GuestsPage() {
         )
         .reduce((sum, appointment) => sum + (Number(appointment.price) || 0), 0);
       
-      // Calculate concierge charges (charged to room)
-      const conciergeCharges = conciergeRequests
-        .filter(request => 
-          request.bookingId === booking.id && 
-          request.paymentMethod === 'charge_to_room' &&
-          request.status === 'completed'
-        )
-        .reduce((sum, request) => sum + (Number(request.total || request.actualCost) || 0), 0);
-      
       // Calculate laundry charges (charged to room)
       const laundryCharges = laundryServices
         .filter(service => 
@@ -127,7 +116,7 @@ export default function GuestsPage() {
         .reduce((sum, service) => sum + (Number(service.total) || 0), 0);
       
       // Total spent = base room charge + all services charged to room
-      const totalSpent = baseRoomCharge + fbCharges + roomServiceCharges + spaCharges + conciergeCharges + laundryCharges;
+      const totalSpent = baseRoomCharge + fbCharges + roomServiceCharges + spaCharges + laundryCharges;
       
       if (!guestMap.has(idNumber)) {
         guestMap.set(idNumber, {
@@ -149,7 +138,7 @@ export default function GuestsPage() {
     });
 
     return Array.from(guestMap.values());
-  }, [filteredBookings, orders, roomServiceOrders, spaAppointments, conciergeRequests, laundryServices, rooms]);
+  }, [filteredBookings, orders, roomServiceOrders, spaAppointments, laundryServices, rooms]);
 
   // Filter guests
   const filteredGuests = guests.filter(guest => {

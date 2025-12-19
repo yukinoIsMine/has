@@ -291,20 +291,20 @@ export function GoodsReceiptDialog({ open, onOpenChange, goodsReceipt, purchaseO
 
           {goodsReceipt && (
             <div className="space-y-2">
-              <p className="text-sm">
+              <div className="text-sm">
                 <strong>3-Way Match Status:</strong>{' '}
                 <Badge variant={goodsReceipt.threeWayMatchStatus === 'matched' ? 'default' : 'destructive'}>
                   {goodsReceipt.threeWayMatchStatus}
                 </Badge>
-              </p>
-              <p className="text-sm">
+              </div>
+              <div className="text-sm">
                 <strong>Stock Updated:</strong>{' '}
                 {goodsReceipt.stockUpdated ? (
                   <Badge variant="default">Yes</Badge>
                 ) : (
                   <Badge variant="outline">No</Badge>
                 )}
-              </p>
+              </div>
             </div>
           )}
         </div>

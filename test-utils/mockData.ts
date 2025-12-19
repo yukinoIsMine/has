@@ -81,7 +81,7 @@ export const mockCustomRole: CustomRole = {
     dashboard: true,
     rooms: { access: true, roomService: true },
     booking: { access: true, bookings: true, events: true },
-    guests: { access: true, guests: true, concierge: true },
+    guests: { access: true, guests: true },
     pos: { access: true, pointOfSale: true, orders: true },
     inventory: { access: true, inventory: true, procurement: { access: true, stockAlerts: true, purchaseRequisitions: true, quotations: true, purchaseOrders: true, goodsReceipts: true } },
     facilities: { access: true, fitness: true, pool: true, restaurant: true, spa: true, laundry: true, parking: true },

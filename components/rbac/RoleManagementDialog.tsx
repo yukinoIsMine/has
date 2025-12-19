@@ -29,7 +29,7 @@ const defaultPermissions: RolePermissions = {
   dashboard: false,
   rooms: { access: false, roomService: false },
   booking: { access: false, bookings: false, events: false },
-  guests: { access: false, guests: false, concierge: false },
+  guests: { access: false, guests: false },
   pos: { access: false, pointOfSale: false, orders: false },
   inventory: {
     access: false,

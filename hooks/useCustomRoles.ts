@@ -164,7 +164,6 @@ export const useCustomRoles = () => {
         guests: {
           access: permissions.guests?.access || false,
           guests: permissions.guests?.guests || false,
-          concierge: permissions.guests?.concierge || false,
         },
         pos: {
           access: permissions.pos?.access || false,
@@ -265,7 +264,6 @@ export const useCustomRoles = () => {
         guests: {
           access: permissions.guests?.access || false,
           guests: permissions.guests?.guests || false,
-          concierge: permissions.guests?.concierge || false,
         },
         pos: {
           access: permissions.pos?.access || false,
